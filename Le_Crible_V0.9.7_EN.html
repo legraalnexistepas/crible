@@ -1,0 +1,1062 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Le Crible V0.9.7 — technical inspection of a trading robot</title>
+<style>
+:root{--bg:#f7f5f0;--card:#fff;--ink:#1f2328;--mute:#6b6f76;--line:#e3e0d8;--vert:#2e7d32;--vertbg:#e5f4e4;--orange:#c46a00;--orangebg:#f9eeda;--rouge:#b3261e;--rougebg:#fbebeb;--gris:#8a8f96;--grisbg:#f0efec;--acc:#2a5d8f}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 "Segoe UI",system-ui,-apple-system,Arial,sans-serif}
+main{max-width:1000px;margin:0 auto;padding:24px 18px 60px}
+h1{font-size:26px;margin:0 0 2px}
+h2{font-size:18px;margin:28px 0 10px}
+.sub{color:var(--mute);margin:0 0 18px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px 18px;margin:12px 0}
+.drop{border:2px dashed #c9c4b8;border-radius:10px;padding:26px;text-align:center;color:var(--mute);cursor:pointer;background:#fffdf8}
+.drop.on{border-color:var(--acc);background:#eef4fa}
+.row{display:flex;gap:14px;flex-wrap:wrap;align-items:center}
+label.f{display:flex;flex-direction:column;font-size:13px;color:var(--mute);gap:3px}
+input[type=number]{font:inherit;padding:5px 8px;border:1px solid var(--line);border-radius:6px;width:130px}
+button{font:inherit;padding:6px 14px;border-radius:6px;border:1px solid var(--acc);background:var(--acc);color:#fff;cursor:pointer}
+button.ghost{background:#fff;color:var(--acc)}
+.id{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:6px 18px;font-size:14px}
+.id b{display:block;font-size:12px;color:var(--mute);font-weight:600}
+.verdict{display:flex;gap:18px;align-items:center}
+.carte{width:92px;height:124px;border-radius:9px;box-shadow:0 2px 6px rgba(0,0,0,.18);display:flex;align-items:flex-end;justify-content:center;padding-bottom:10px;color:#fff;font-weight:700;letter-spacing:.5px;flex:none}
+.carte.vert{background:var(--vert)}.carte.orange{background:#e08a00}.carte.rouge{background:var(--rouge)}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{text-align:left;padding:9px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:12px;color:var(--mute);font-weight:600}
+.pill{display:inline-block;padding:2px 10px;border-radius:12px;font-weight:600;font-size:13px;white-space:nowrap}
+.pill.vert{background:var(--vertbg);color:var(--vert)}.pill.orange{background:var(--orangebg);color:var(--orange)}.pill.rouge{background:var(--rougebg);color:var(--rouge)}.pill.gris{background:var(--grisbg);color:var(--gris)}
+.maj{font-size:11px;color:var(--mute);border:1px solid var(--line);border-radius:4px;padding:0 4px;margin-left:6px}
+.expl{color:var(--mute);font-size:13px;margin-top:3px}
+.note{background:#fff8e6;border:1px solid #f0dca8;border-radius:8px;padding:10px 14px;font-size:14px}
+.err{background:var(--rougebg);border:1px solid #efc3bf;color:var(--rouge);border-radius:8px;padding:10px 14px}
+.mute{color:var(--mute)}
+.tabs{display:flex;gap:6px;margin:6px 0 4px;flex-wrap:wrap}.tab{background:#fff;color:var(--acc);border:1px solid var(--line)}.tab.on{background:var(--acc);color:#fff;border-color:var(--acc)}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:12px}@media(max-width:700px){.two{grid-template-columns:1fr}}
+input[type=date]{font:inherit;padding:4px 8px;border:1px solid var(--line);border-radius:6px}
+.num{text-align:right;white-space:nowrap}
+.fl{display:flex;gap:10px;align-items:center;padding:5px 0;border-bottom:1px solid var(--line);font-size:14px;flex-wrap:wrap}.fl select{font:inherit;padding:2px 6px}.fl .nm{flex:1;min-width:200px}.xbtn{background:none;border:none;color:var(--mute);font-size:18px;padding:0 6px;cursor:pointer}
+.chip{display:inline-block;padding:3px 10px;border-radius:12px;font-size:13px;margin:2px 4px 2px 0;border:1px solid var(--line);background:#fff;color:var(--mute)}.chip.ok{background:var(--vertbg);color:var(--vert);border-color:#cfe6cd}
+ol.steps li{margin:6px 0}
+footer{margin-top:30px;color:var(--mute);font-size:12px}
+*{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+@media print{.noprint{display:none}body{background:#fff}.card{border:none;padding:0}#p1>.card:last-child{break-before:page}}
+</style>
+</head>
+<body>
+<main>
+<div class="noprint" style="float:right"><select id="lang" onchange="location.href=this.value" style="font:inherit;padding:3px 6px"><option value="Le_Crible_V0.9.7.html">Français</option><option value="Le_Crible_V0.9.7_EN.html" selected>English</option></select></div>
+<h1>Le Crible</h1>
+<p class="sub">The technical inspection of a trading robot — V0.9.7</p>
+
+<div class="card noprint">
+  <div class="drop" id="drop">Drop <b>all the reports</b> of the inspection here (T0, T1, T4…), all at once or one after another, or <u>click to choose them</u>
+    <input type="file" id="fin" accept=".xlsx,.htm,.html,.csv,.txt" multiple hidden></div>
+  <div id="files" style="margin-top:10px"></div>
+  <div id="prog" style="margin-top:10px"></div>
+  <div class="row" style="margin-top:10px">
+    <label class="f">Starting capital (€)<input type="number" id="cap" min="1" step="100" placeholder="read from the T0 report"></label>
+    <button id="go" class="ghost">Recalculate</button>
+    <button id="clear" class="ghost">Clear all</button>
+    <span class="mute" style="font-size:13px">The reports stay on this computer: the page keeps them in this browser's memory, nothing is sent anywhere.</span>
+  </div>
+</div>
+<div class="tabs noprint"><button class="tab" data-p="p0">User guide</button><button class="tab on" data-p="p1">1 · The record (T0)</button><button class="tab" data-p="p2">2 · After going live (T4)</button><button class="tab" data-p="p3">3 · Test accuracy (T1)</button><button class="tab" data-p="p4">4 · Execution randomness (T2)</button><button class="tab" data-p="p5">5 · Costs (T3)</button><button class="tab" data-p="p6">6 · Robustness (T5, T6, T7)</button></div>
+<section id="p0" hidden>
+<div class="card">
+  <h2 style="margin-top:0">Le Crible in five minutes</h2>
+  <p>Le Crible (“the sieve”) puts a trading robot through a technical inspection, using its MetaTrader 5 test reports. It runs no test itself: you run the backtests in MT5, the Crible reads them and gives a verdict, with a green, orange or red card and the reasons for it.</p>
+  <h2>Two ways to use it</h2>
+  <table>
+    <tr><th style="width:22%">Option</th><th>What to do in MT5</th><th style="width:26%">What you get</th></tr>
+    <tr><td><b>Quick inspection</b><br><span class="expl">to get started</span></td><td>A single backtest: the robot, its settings, the longest possible period, modelling <b>“Every tick based on real ticks”</b>, delay <b>“Random delay”</b>. Save the report (right-click › Report › Open XML).</td><td>Page 1: six checks and a provisional card. Often enough to rule out a bad robot.</td></tr>
+    <tr><td><b>Full inspection</b><br><span class="expl">before putting money in</span></td><td>The eight tests of the protocol (below). Allow several hours of computing, depending on the robot and the period.</td><td>All six pages and the complete card.</td></tr>
+  </table>
+  <h2>Step by step</h2>
+  <ol class="steps">
+    <li><b>Run test T0</b> in MT5 (see the quick inspection) and save the report. Name it <code>CT_MyRobot_T0.xlsx</code>.</li>
+    <li><b>Drop it into the box at the top of the page.</b> Page 1 fills in at once. Check the “Starting capital” field.</li>
+    <li><b>Read the card and the reasons.</b> If it is already red on a major point, there is no need to go further: the robot fails.</li>
+    <li><b>Otherwise, run the other tests</b>, one at a time, changing only one setting compared with T0, and drop each report in the same place. The page sorts the files by itself; check the role shown in the list.</li>
+    <li><b>Print the report card</b> from page 1 when you are done.</li>
+  </ol>
+  <h2>The tests and where to read them</h2>
+  <table>
+    <tr><th>Test</th><th>What to change in MT5 compared with T0</th><th>Suggested file name</th><th>Page</th></tr>
+    <tr><td><b>T0</b> Reference</td><td>Nothing: real ticks, random delay, original settings, longest period</td><td><code>CT_MyRobot_T0</code></td><td>1</td></tr>
+    <tr><td><b>T1</b> Test accuracy</td><td>Modelling “1 minute OHLC”</td><td><code>CT_MyRobot_T1</code></td><td>3</td></tr>
+    <tr><td><b>T2</b> Execution randomness</td><td>Nothing, rerun four times (T2a to T2d); then once with “Zero latency, ideal execution” (T2e)</td><td><code>CT_MyRobot_T2a</code> … <code>T2e</code></td><td>4</td></tr>
+    <tr><td><b>T3</b> Higher costs</td><td>Nothing: computed by the Crible from T0</td><td>—</td><td>5</td></tr>
+    <tr><td><b>T4</b> After going live</td><td>Period: from the go-live date to today. Without this report, just enter the date on page 2</td><td><code>CT_MyRobot_T4</code></td><td>2</td></tr>
+    <tr><td><b>T5</b> Other markets</td><td>Two other, similar symbols</td><td><code>CT_MyRobot_T5a</code>, <code>T5b</code></td><td>6</td></tr>
+    <tr><td><b>T6</b> Reduced capital</td><td>Deposit divided by two</td><td><code>CT_MyRobot_T6</code></td><td>6</td></tr>
+    <tr><td><b>T7</b> Sensitivity</td><td>The main settings at −20% and +20%, one at a time</td><td><code>CT_MyRobot_T7a</code> …</td><td>6</td></tr>
+  </table>
+  <h2>Good to know</h2>
+  <ul>
+    <li>For T0 the report must say “100% real ticks”: a plain “100%” means OHLC.</li>
+    <li><b>Robot tested in MT4?</b> Save the tester report (right-click › Save as Report) and drop the <code>.htm</code> file. The Crible reads it, but MT4 has no real ticks: for T0, choose “Every tick” and read the warning; for T1, choose “Control points”. T2 has no equivalent: MT4 has no random delay.</li>
+    <li><b>Another platform?</b> Export the list of trades as CSV: it needs at least a closing-date column and a profit column. The Crible recognises exports from TradingView, cTrader and NinjaTrader from their published descriptions, without having been able to check them all on real files.</li>
+    <li><b>Your file is not read, or read wrongly?</b> We do not have exports from every platform, nor from all their versions and languages. Send us the file, even with only a few trades, at <b>legraalnexistepas@protonmail.com</b>: the Crible will be adapted in its next version. First remove anything you do not want to share (account number, name).</li>
+    <li>The files stay in this browser, even after it is closed. “Clear all” empties the page before you inspect another robot.</li>
+    <li>The strip under the list of files shows the tests already loaded.</li>
+    <li>A report that does not have the same settings as T0 is filed as “Variant”: this is intended, it is used to evaluate a setting (page 4).</li>
+  </ul>
+</div>
+</section>
+<section id="p1">
+<div id="out"></div>
+
+<div class="card">
+  <h2 style="margin-top:0">What this page checks</h2>
+  <p>The full protocol has eight backtests (T0 to T7). This page reads <b>T0</b>: the reference backtest, in real ticks, over the whole period. It runs the six checks that need nothing else. The other pages add the other tests: T4 (page 2), T1 (page 3), T2 (page 4), T3 (page 5), T5, T6 and T7 (page 6). Until all eight are there, the card is <b>provisional</b>.</p>
+  <table>
+    <tr><th>Check</th><th>The question asked</th></tr>
+    <tr><td>Risk signature <span class="maj">major</span></td><td>Is the robot hiding a martingale, a grid, positions without a stop, floating losses?</td></tr>
+    <tr><td>Luck or edge <span class="maj">major</span></td><td>With this number of trades, is the average gain clearly different from zero (95% confidence interval)?</td></tr>
+    <tr><td>Monte Carlo</td><td>If the same trades had come in a different order, with 10% of them missing, what would the worst plausible drawdown be?</td></tr>
+    <tr><td>Dependence on a few trades</td><td>What is left of the result without the 5 best trades?</td></tr>
+    <tr><td>Consistency</td><td>How many winning years?</td></tr>
+    <tr><td>European broker <span class="maj">major</span></td><td>What leverage is needed to hold all the positions? A retail client is limited to 30 on major pairs, 20 on the others.</td></tr>
+    <tr><td>Promises kept</td><td>If you enter the figures from the presentation page (page 2): do the gain and drawdown measured in T0 and T4 live up to what was announced?</td></tr>
+  </table>
+  <p class="expl">Whatever the result, the card cannot be green if T0 is not in real ticks (MT4 report, trade list file, or MT5 test in OHLC): it stops at orange.</p>
+</div>
+</section>
+<section id="p2" hidden>
+<div class="card noprint">
+  <div class="two">
+    <div><p class="expl">The <b>T4</b> report (from going live to today) is dropped at the top of the page, with the others. It is optional.</p></div>
+    <div><label class="f">Go-live date (or end of development)<input type="date" id="sale"></label>
+      <p class="expl">Without a T4 report, the page cuts the T0 report at this date: before = the shop window, after = what came next. With a T4 report, it compares T0 before the date with the T4 report.</p></div>
+  </div>
+  <div class="row" style="margin-top:10px">
+    <label class="f">Gain announced at release (% per year)<input type="number" id="pgain" min="0" step="0.5" placeholder="e.g. 30"></label>
+    <label class="f">Maximum drawdown announced (%)<input type="number" id="pdd" min="0" step="0.5" placeholder="e.g. 10"></label>
+  </div>
+  <p class="expl">Optional: the figures from the presentation page. The Crible compares them with those measured in T0 and T4 (“Promises kept” check).</p>
+</div>
+<div id="outp"></div>
+<div id="out4"></div>
+<div class="card">
+  <h2 style="margin-top:0">The coin experiment (chapter 3 of the book)</h2>
+  <p>Strategies with no edge at all: each trade wins or loses the same amount, heads or tails. They are ranked on a first series of trades, then we look at the next one.</p>
+  <div class="row noprint">
+    <label class="f">Strategies<input type="number" id="kn" value="1000" min="10" max="20000"></label>
+    <label class="f">Trades per period<input type="number" id="kt" value="100" min="10" max="2000"></label>
+    <label class="f">Gain or loss per trade (€)<input type="number" id="kg" value="50" min="1"></label>
+    <label class="f">Draw no.<input type="number" id="ks" value="2026"></label>
+    <button id="kgo">Run</button>
+  </div>
+  <div id="kout"></div>
+</div>
+<div class="card">
+  <h2 style="margin-top:0">What this page checks</h2>
+  <p>For the user, the only clean out-of-sample period starts on the day the robot goes live: what it does afterwards, nobody could choose. Test T4 is a <b>major point</b>: green if the robot wins with a profit factor of at least 1.2; orange if it wins with a factor between 1.0 and 1.2; red if it loses. Below 100 trades, the verdict is flagged as fragile.</p>
+</div>
+</section>
+<section id="p3" hidden>
+<div class="card noprint">
+  <p class="expl">Drop the <b>T1</b> report (the same test as T0, in “1 minute OHLC”) at the top of the page. The page compares it with the T0 report (in real ticks) loaded on page 1: same robot, same period, same settings, a single box changed.</p>
+</div>
+<div id="out1"></div>
+<div class="card">
+  <h2 style="margin-top:0">What this page checks</h2>
+  <p>In “1 minute OHLC”, the tester only knows four prices per minute and invents the rest. Test T1 measures what this invention costs for this robot. It does not judge the robot (T0 does, in real ticks): it judges the shop window. Green below a 15% gap, orange from 15 to 40%, red above that or if the two results have opposite signs. This is not a major point.</p>
+</div>
+</section>
+<section id="p4" hidden>
+<div class="card noprint"><p class="expl">Drop the five reports of test T2 at the top of the page: four reruns identical to T0 with <b>“Random delay”</b> (T2a to T2d) and one with <b>“Zero latency, ideal execution”</b> (T2e). Name them CT_MyEA_T2a.xlsx… or choose their role in the list. To evaluate a setting (section 5.3 of the book), add its runs with the role “Variant”.</p></div>
+<div id="out2"></div>
+<div class="card">
+  <h2 style="margin-top:0">What this page checks</h2>
+  <p>With random delay, two identical runs do not give the same result. Test T2 measures this spread over the five random-delay runs (T0 and T2a to T2d): green if they all have the same sign and their standard deviation stays below 15% of their mean, orange from 15 to 40%, red above that or if the signs differ. The zero-latency run (T2e) is judged separately and does not change the colour. This is not a major point.</p>
+</div>
+</section>
+<section id="p5" hidden>
+<div class="card noprint">
+  <p class="expl">Nothing to do in MT5: this page starts from the T0 report and subtracts an extra cost from each trade, as if the broker were more expensive.</p>
+  <div class="row"><label class="f">Extra cost per trade (pips)<input type="number" id="t3p" value="1" min="0" step="0.1"></label>
+  <label class="f">or, if volumes are unknown (€ per trade)<input type="number" id="t3e" min="0" step="0.1" placeholder="—"></label>
+  <button id="t3go">Recalculate</button></div>
+</div>
+<div id="out3"></div>
+<div class="card">
+  <h2 style="margin-top:0">What this page checks</h2>
+  <p>A wider spread, a higher commission, a little slippage: real costs are often heavier than in the test. Test T3 measures the robot's safety margin against them. Green if the result keeps at least half of T0's, orange if it stays positive, red if it becomes zero or negative. It is a <b>major point</b>. The breaking point shows the extra cost per trade above which the robot no longer earns anything.</p>
+  <p class="expl">Why not a real backtest? In real ticks, the MT5 tester replays the recorded spreads and ignores the spread you enter. The calculation on this page is an estimate: a robot could react differently to higher costs.</p>
+</div>
+</section>
+<section id="p6" hidden>
+<div class="card noprint"><p class="expl">Drop at the top of the page: <b>T5a and T5b</b>, the same test as T0 on two other, similar symbols; <b>T6</b>, the same test with the deposit divided by two; <b>T7</b>, one report per shifted setting (the two or three main settings, at −20% then +20%, one at a time). Name them CT_MyRobot_T5a, …_T6, …_T7a, …_T7b, or choose their role in the list.</p></div>
+<div id="out6"></div>
+<div class="card">
+  <h2 style="margin-top:0">What this page checks</h2>
+  <p><b>T5, other markets:</b> green if the robot wins on both, orange on only one, red on neither. <b>T6, reduced capital:</b> green with no margin call and an equity drawdown below 50%, orange above that, red in case of a margin call or an emptied account. <b>T7, sensitivity:</b> green if all the runs win, orange if one loses, red if several lose. None of these three points is major.</p>
+</div>
+</section>
+<footer>Le Crible V0.9.7 — companion to the book <i>Le Graal n'existe pas</i> (“The Holy Grail does not exist”, in French). Scoring thresholds: protocol V1.0. Programmed with the help of Claude (Anthropic).</footer>
+</main>
+
+<script>
+// ===== core (testé sous node) =====
+// Le Crible — calculs du contrôle technique. Aucune dépendance.
+const C = {};
+C.LANG = 'en'; C.DS = '.'; C.LOC = 'en-GB'; C.PS = '%';
+C.norm = s => String(s == null ? '' : s).normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
+C.num = s => {
+  if (s == null) return NaN; if (typeof s === 'number') return s;
+  s = String(s).replace(/[\s  ]/g, ''); if (s === '') return NaN;
+  const c = s.lastIndexOf(','), p = s.lastIndexOf('.');
+  if (c >= 0 && p >= 0) { s = c > p ? s.replace(/\./g, '').replace(',', '.') : s.replace(/,/g, ''); }
+  else if (c >= 0) s = s.replace(',', '.');
+  return parseFloat(s);
+};
+C.date = s => {
+  if (!s) return null; s = String(s).trim();
+  let m = s.match(/^(\d{4})[.\-\/](\d{1,2})[.\-\/](\d{1,2})(?:[ T](\d{1,2}):(\d{2})(?::(\d{2}))?)?/);
+  if (m) return new Date(Date.UTC(+m[1], m[2] - 1, +m[3], +(m[4] || 0), +(m[5] || 0), +(m[6] || 0)));
+  m = s.match(/^(\d{1,2})[.\-\/](\d{1,2})[.\-\/](\d{4})(?:[ T](\d{1,2}):(\d{2})(?::(\d{2}))?)?/);
+  if (m) return new Date(Date.UTC(+m[3], m[2] - 1, +m[1], +(m[4] || 0), +(m[5] || 0), +(m[6] || 0)));
+  return null;
+};
+
+// ---------- lecture d'un rapport MT5 (lignes de tableau, Excel ou HTML) ----------
+C.parseMT5 = function (rows) {
+  const info = {}, summary = {}, orders = {}, deals = [], inputs = {};
+  let zone = 'head', H = null;
+  for (const raw of rows) {
+    const r0 = raw.map(x => String(x == null ? '' : x).trim());
+    const r = r0.filter(x => x !== '');
+    if (!r.length) continue;
+    if (r.length === 1 && /^(ordres|orders)$/i.test(r[0])) { zone = 'ord'; H = null; continue; }
+    if (r.length === 1 && /^(transactions|deals)$/i.test(r[0])) { zone = 'deal'; H = null; continue; }
+    if (zone === 'head') {
+      for (const c of r) { const m = /^([A-Za-z_]\w*)=(.*)$/.exec(c); if (m) inputs[m[1]] = m[2].trim(); }
+      for (let j = 0; j < r.length - 1; j++) {
+        if (/:$/.test(r[j]) && !/:$/.test(r[j + 1])) { const k = C.norm(r[j].replace(/:$/, '')); if (!(k in info)) info[k] = r[j + 1]; summary[k] = r[j + 1]; j++; }
+      }
+      continue;
+    }
+    if (!H) { H = r0.map(C.norm); continue; }
+    const g = (...keys) => { for (const k of keys) { const j = H.indexOf(k); if (j >= 0) return r0[j]; } return ''; };
+    if (zone === 'ord') {
+      const tk = g('ordre', 'order'); if (tk) orders[tk] = { sl: C.num(g('s / l', 's/l', 'sl')), tp: C.num(g('t / p', 't/p', 'tp')) };
+    } else {
+      const t = C.date(g('heure', 'time')), type = C.norm(g('type'));
+      if (!t) continue;
+      if (type === 'balance') { deals.push({ t, kind: 'balance', profit: C.num(g('profit')) || 0, bal: C.num(g('solde', 'balance')) }); continue; }
+      if (type !== 'buy' && type !== 'sell') continue;
+      const ord = g('ordre', 'order');
+      deals.push({ t, kind: 'trade', sym: g('symbole', 'symbol'), type, dir: C.norm(g('direction')), vol: C.num(g('volume')) || 0, price: C.num(g('prix', 'price')), order: ord,
+        comm: C.num(g('commission')) || 0, swap: C.num(g('echange', 'swap')) || 0, profit: C.num(g('profit')) || 0, bal: C.num(g('solde', 'balance')), comment: g('commentaire', 'comment'),
+        sl: (orders[ord] || {}).sl, tp: (orders[ord] || {}).tp });
+    }
+  }
+  if (!deals.length) return { error: 'Deals table not found: is this really an MT5 tester report?' };
+  for (const d of deals) if (d.kind === 'trade' && d.dir === 'in') { const o = orders[d.order] || {}; d.sl = o.sl; d.tp = o.tp; }
+  const dep = C.num(info['depot initial'] || info['initial deposit']);
+  const firstBal = deals.find(d => d.kind === 'balance');
+  return {
+    source: 'MT5', expert: info['expert'] || '', symbol: info['symbole'] || info['symbol'] || '', period: info['periode'] || info['period'] || '',
+    currency: info['devise'] || info['currency'] || '', leverage: info['levier'] || info['leverage'] || '', quality: info["qualite de l'historique"] || info['history quality'] || '',
+    deposit: isFinite(dep) ? dep : (firstBal ? firstBal.profit : NaN), summary, inputs, deals, positions: C.pairDeals(deals)
+  };
+};
+
+// ---------- lecture d'un rapport du testeur MT4 (HTML) ----------
+// Une ligne par ouverture, une par fermeture, reliées par le numéro d'ordre.
+// Colonnes fixes quelle que soit la langue : # | heure | type | ordre | volume | prix | S/L | T/P | profit | solde.
+C.parseMT4 = function (rows, title) {
+  const info = {}, deals = [], open = {}, pos = [];
+  const KEYS = { symbole: 'symbol', symbol: 'symbol', periode: 'period', period: 'period', modele: 'model', model: 'model', parametres: 'params', parameters: 'params',
+    'qualite du modelage': 'quality', 'modelling quality': 'quality', 'depot initial': 'deposit', 'initial deposit': 'deposit', ecart: 'spread', spread: 'spread',
+    'profit total net': 'net', 'total net profit': 'net', 'total des trades': 'trades', 'total trades': 'trades' };
+  let H = false;
+  for (const raw of rows) {
+    const r0 = raw.map(x => String(x == null ? '' : x).replace(/\s+/g, ' ').trim());
+    const r = r0.filter(x => x !== '');
+    if (!r.length) continue;
+    if (!H) {
+      if (r[0] === '#' && r.length >= 9) { H = true; continue; }
+      for (let j = 0; j < r.length - 1; j++) { const k = KEYS[C.norm(r[j])]; if (k && !(k in info)) info[k] = r[j + 1]; }
+      continue;
+    }
+    if (!/^\d+$/.test(r0[0])) continue;
+    const t = C.date(r0[1]), type = C.norm(r0[2]), ord = r0[3], vol = C.num(r0[4]), price = C.num(r0[5]), sl = C.num(r0[6]), tp = C.num(r0[7]);
+    if (!t) continue;
+    if (type === 'buy' || type === 'sell') {
+      open[ord] = { open: t, side: type, vol, left: vol, price, sl: sl > 0 ? sl : NaN, tp: tp > 0 ? tp : NaN, strat: '', comm: 0, swap: 0, profit: 0 };
+      deals.push({ t, kind: 'trade', type, dir: 'in', vol, price, order: ord, comm: 0, swap: 0, profit: 0, bal: NaN, comment: '', sl: open[ord].sl, tp: open[ord].tp });
+    } else if (type === 'modify') {
+      const o = open[ord]; if (o) { if (sl > 0) o.sl = o.sl > 0 ? o.sl : sl; o.slNow = sl > 0 ? sl : NaN; }
+    } else if (/^(close|s\/l|t\/p|close at stop|close by)/.test(type)) {
+      const profit = C.num(r0[8]) || 0, bal = C.num(r0[9]);
+      const o = open[ord];
+      deals.push({ t, kind: 'trade', type: o ? (o.side === 'buy' ? 'sell' : 'buy') : '', dir: 'out', vol, price, order: ord, comm: 0, swap: 0, profit, bal, comment: type === 's/l' ? 'sl' : type === 't/p' ? 'tp' : type, sl: o ? o.sl : NaN, tp: o ? o.tp : NaN });
+      const p = o ? Object.assign({}, o, { vol: Math.min(vol || o.vol, o.vol) }) : { open: null, side: '', vol, price: NaN, sl: NaN, tp: NaN, strat: '', comm: 0, swap: 0 };
+      p.profit = profit; p.net = profit; p.close = t; p.closePrice = price; p.how = type; delete p.left; delete p.slNow;
+      pos.push(p);
+      if (o) { o.left -= vol || o.left; if (o.left <= 1e-9) delete open[ord]; }
+    }
+  }
+  if (!H || !pos.length) return { error: 'Trades table not found: is this really an MT4 tester report?' };
+  const sym = String(info.symbol || '').split(/\s/)[0];
+  for (const d of deals) d.sym = sym;
+  for (const p of pos) p.sym = sym;
+  pos.sort((a, b) => a.close - b.close);
+  const inputs = {};
+  for (const kv of String(info.params || '').split(';')) { const m = /^\s*([A-Za-z_]\w*)\s*=\s*(.*?)\s*$/.exec(kv); if (m) inputs[m[1]] = m[2]; }
+  const q = String(info.quality || ''), model = String(info.model || '').split('(')[0].trim();
+  const dep = C.num(info.deposit);
+  return {
+    source: 'MT4', expert: String(title || '').replace(/^[^:]*:\s*/, '').trim(), symbol: sym, period: info.period || '', currency: '', leverage: '',
+    quality: 'MT4 · ' + (model || 'unknown model') + (q ? ' · quality ' + q : ''), model, mq: q, spread: info.spread || '',
+    deposit: isFinite(dep) ? dep : NaN, hasSL: true, summary: { 'profit total net': info.net || '', 'total des trades': info.trades || '' }, inputs,
+    deals: [{ t: pos[0].open || pos[0].close, kind: 'balance', profit: dep, bal: dep }].concat(deals), positions: pos
+  };
+};
+// Essaie MT5, puis MT4.
+C.parseReport = function (rows, title) {
+  const a = C.parseMT5(rows); if (!a.error) return a;
+  const b = C.parseMT4(rows, title); return b.error ? a : b;
+};
+// Le test a-t-il été fait au tick près ? (MT5 : ticks réels ; MT4 : « chaque tick », sans ticks réels)
+C.tickKind = function (R) {
+  if (R.source === 'MT5') return /r[ée]el|real/i.test(R.quality || '') ? 'reel' : 'non';
+  if (R.source === 'MT4') return /chaque tick|every tick/i.test(R.model || '') ? 'mt4' : 'non';
+  return 'inconnu';
+};
+
+// Rapproche les transactions d'entrée et de sortie en positions.
+C.pairDeals = function (deals) {
+  const open = [], pos = [];
+  const near = (a, b) => isFinite(a) && isFinite(b) && Math.abs(a - b) < 1e-6 * Math.max(1, Math.abs(a));
+  for (const d of deals) {
+    if (d.kind !== 'trade') continue;
+    if (d.dir === 'in') { open.push({ open: d.t, sym: d.sym, side: d.type, vol: d.vol, price: d.price, sl: d.sl, tp: d.tp, strat: d.comment, comm: d.comm, swap: d.swap, profit: 0, left: d.vol }); continue; }
+    if (d.dir !== 'out' && d.dir !== 'in/out') continue;
+    const cands = open.filter(p => p.sym === d.sym && p.side !== d.type && p.left > 1e-9);
+    let p = null;
+    const m = /^(sl|tp)\s+([\d.,]+)/i.exec(d.comment || '');
+    if (m) { const lvl = C.num(m[2]), k = m[1].toLowerCase(); p = cands.find(q => near(q[k], lvl)); }
+    if (!p) p = cands.find(q => q.strat && q.strat === d.comment);
+    if (!p) p = cands.find(q => Math.abs(q.left - d.vol) < 1e-9) || cands[0];
+    if (!p) continue;
+    p.profit += d.profit; p.comm += d.comm; p.swap += d.swap; p.left -= d.vol; p.close = d.t; p.closePrice = d.price;
+    if (p.left <= 1e-9) { open.splice(open.indexOf(p), 1); pos.push(p); }
+  }
+  for (const p of pos) p.net = p.profit + p.comm + p.swap;
+  pos.sort((a, b) => a.close - b.close);
+  return pos;
+};
+
+// ---------- fichier de trades générique (CSV d'une autre plateforme, ou tableau Excel) ----------
+// Montants : « $1,250.00 », « -€50 », « (150.00) », « 0.10 Lots », « 1 234,56 ».
+C.money = s => {
+  if (s == null) return NaN; if (typeof s === 'number') return s;
+  s = String(s).trim(); if (s === '') return NaN;
+  let neg = false;
+  if (/^\(.*\)$/.test(s)) { neg = true; s = s.slice(1, -1); }
+  s = s.replace(/[−–]/g, '-');
+  const k = s.search(/\d/); if (k > 0 && s.slice(0, k).includes('-')) neg = !neg;
+  s = s.replace(/[^\d.,]/g, '');
+  const v = C.num(s); return isFinite(v) ? (neg ? -v : v) : NaN;
+};
+// Dates jour/mois ou mois/jour : décidé une fois pour toute la colonne.
+C.dateCol = function (vals, usHint) {
+  let dm = false, md = false;
+  for (const v of vals) { const m = /^(\d{1,2})[.\-\/](\d{1,2})[.\-\/]\d{4}/.exec(String(v || '').trim()); if (!m) continue; if (+m[1] > 12) dm = true; if (+m[2] > 12) md = true; }
+  const us = md && !dm ? true : dm ? false : !!usHint;
+  return v => {
+    v = String(v == null ? '' : v).trim(); if (!v) return null;
+    let pm = /\bpm\b/i.test(v), am = /\bam\b/i.test(v);
+    v = v.replace(/\s*[ap]m\b/i, '');
+    if (us) v = v.replace(/^(\d{1,2})([.\-\/])(\d{1,2})\2(\d{4})/, '$3$2$1$2$4');
+    const d = C.date(v); if (!d) return null;
+    const h = d.getUTCHours(); if (pm && h < 12) d.setUTCHours(h + 12); if (am && h === 12) d.setUTCHours(0);
+    return d;
+  };
+};
+C.parseCSV = function (text) {
+  const lines = text.replace(/^﻿/, '').split(/\r?\n/).filter(l => l.trim() !== '');
+  if (lines.length < 2) return { error: 'Empty file.' };
+  const cnt = ch => lines[0].split(ch).length - 1;
+  const dl = [';', '\t', ','].sort((a, b) => cnt(b) - cnt(a))[0];
+  const split = l => { const o = []; let cur = '', q = false; for (let i = 0; i < l.length; i++) { const ch = l[i]; if (q) { if (ch === '"') { if (l[i + 1] === '"') { cur += '"'; i++; } else q = false; } else cur += ch; } else if (ch === '"') q = true; else if (ch === dl) { o.push(cur); cur = ''; } else cur += ch; } o.push(cur); return o.map(x => x.trim()); };
+  return C.parseTable(lines.map(split));
+};
+C.parseTable = function (rows) {
+  rows = rows.map(r => r.map(x => String(x == null ? '' : x).trim())).filter(r => r.some(x => x !== ''));
+  // la ligne d'en-tête : la première qui contient une colonne de date et une de profit
+  let hi = rows.findIndex(r => { const h = r.map(C.norm); return h.some(x => /time|date|heure|ouverture|fermeture|cloture/.test(x)) && h.some(x => /profit|net|resultat|gain/.test(x)); });
+  if (hi < 0) return { error: 'At least a closing-date column and a profit column are needed. First line read: ' + (rows[0] || []).join(' | ') };
+  const H = rows[hi].map(C.norm), body = rows.slice(hi + 1);
+  const col = (...pats) => { for (const p of pats) { const i = H.findIndex(h => typeof p === 'string' ? h === p : p.test(h)); if (i >= 0) return i; } return -1; };
+  const CUR = '(?: [a-z]{3})?';
+  const c = {
+    id: col('trade #', 'trade', 'n° de trade', 'no de trade', 'trade no', 'n° trade'),
+    type: col('type'),
+    open: col('ouverture', 'heure d\'ouverture', 'date d\'ouverture', 'open time', 'opening time', 'entry time', /^open ?(time|date)/, /^heure d'entree/, /^entree/),
+    close: col('fermeture', 'heure de fermeture', 'date de fermeture', 'close time', 'closing time', 'exit time', /^close ?(time|date)/, /^heure de sortie/, /^sortie/, /^clotur/),
+    when: col('date/time', 'date/heure', 'date', 'heure', 'time'),
+    net: col('net', 'profit net', 'net profit', new RegExp('^net' + CUR + '$'), new RegExp('^profit' + CUR + '$'), 'profit', 'resultat', 'gain', /^(?!.*cum)(?!.*%).*profit/),
+    comm: col('commission', 'commissions'), swap: col('swap'), bal: col('balance', 'solde'),
+    sym: col('symbole', 'symbol', 'instrument'),
+    side: col('sens', 'direction', 'opening direction', 'market pos.', 'pos. marche', 'position', 'side', /direction/),
+    vol: col('volume', 'lots', 'lot', 'taille', 'qty', 'quantite', 'contracts', 'contrats', 'closing quantity', /quantit/),
+    sl: col('sl', 's / l', 's/l', 'stop loss', 'stop'),
+    price: col('prix d\'entree', 'entry price', 'open price', 'prix', 'price', new RegExp('^price' + CUR + '$'), new RegExp('^prix' + CUR + '$')),
+    strat: col('strategy', 'strategie', 'label', 'etiquette', 'comment', 'commentaire')
+  };
+  const usHint = H.includes('market pos.') || H.includes('trade number');
+  const S = k => body.map(r => c[k] >= 0 ? r[c[k]] : '');
+  const sideOf = v => { v = C.norm(v); return /(^|\s)(buy|achat|long|acheter)/.test(v) ? 'buy' : /(^|\s)(sell|vente|short|vendre)/.test(v) ? 'sell' : ''; };
+  const pos = [];
+  // TradingView : deux lignes par trade (entrée, sortie), reliées par le numéro
+  const pairs = c.id >= 0 && c.type >= 0 && body.some(r => /^(exit|sortie)/i.test(C.norm(r[c.type])));
+  if (pairs) {
+    const tc = c.when >= 0 ? c.when : c.close >= 0 ? c.close : c.open, dt = C.dateCol(S(tc === c.when ? 'when' : tc === c.close ? 'close' : 'open'), usHint);
+    const by = {};
+    for (const r of body) { const k = r[c.id], ty = C.norm(r[c.type]); if (!k) continue; const o = by[k] || (by[k] = {}); if (/^(entry|entree)/.test(ty)) o.e = r; else if (/^(exit|sortie)/.test(ty)) o.x = r; }
+    for (const k in by) {
+      const { e, x } = by[k]; if (!x) continue;
+      const close = dt(x[tc]), net = C.money(x[c.net]); if (!close || !isFinite(net)) continue;
+      pos.push({ open: e ? dt(e[tc]) : null, close, net, sym: c.sym >= 0 ? x[c.sym] : '', side: sideOf(x[c.type]), vol: c.vol >= 0 ? C.money((e || x)[c.vol]) : NaN,
+        sl: NaN, price: c.price >= 0 && e ? C.money(e[c.price]) : NaN, strat: c.strat >= 0 && e ? e[c.strat] : '' });
+    }
+  } else {
+    const ck = c.close >= 0 ? 'close' : c.when >= 0 ? 'when' : '';
+    if (!ck || c.net < 0) return { error: 'At least a closing-date column and a profit column are needed. Columns read: ' + H.join(' | ') + '. See the user guide: the Crible can be adapted to your platform.' };
+    const dc = C.dateCol(S(ck), usHint), dop = c.open >= 0 ? C.dateCol(S('open'), usHint) : null;
+    for (const r of body) {
+      const close = dc(r[c[ck]]), net = C.money(r[c.net]);
+      if (!close || !isFinite(net)) continue;
+      pos.push({ open: dop ? dop(r[c.open]) : null, close, net, sym: c.sym >= 0 ? r[c.sym] : '', side: c.side >= 0 ? sideOf(r[c.side]) : '', vol: c.vol >= 0 ? C.money(r[c.vol]) : NaN,
+        sl: c.sl >= 0 ? C.money(r[c.sl]) : NaN, price: c.price >= 0 ? C.money(r[c.price]) : NaN, strat: c.strat >= 0 ? r[c.strat] : '',
+        bal: c.bal >= 0 ? C.money(r[c.bal]) : NaN });
+    }
+  }
+  if (!pos.length) return { error: 'No readable trade. If this file comes from a platform the Crible does not know yet, see the user guide: it can be adapted.' };
+  pos.sort((a, b) => a.close - b.close);
+  const f = pos[0], deposit = isFinite(f.bal) ? f.bal - f.net : NaN;
+  return { hasSL: c.sl >= 0, source: 'CSV', expert: '', symbol: pos.find(p => p.sym) ? pos.find(p => p.sym).sym : '', period: '', currency: '', leverage: '', quality: '', deposit, summary: {}, deals: null, positions: pos };
+};
+
+// ---------- outils ----------
+C.rng = seed => () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+C.quant = (a, q) => { const s = [...a].sort((x, y) => x - y); const i = (s.length - 1) * q, lo = Math.floor(i), hi = Math.ceil(i); return s[lo] + (s[hi] - s[lo]) * (i - lo); };
+C.maxDD = (nets, cap) => { let eq = cap, pk = cap, dd = 0, low = cap; for (const x of nets) { eq += x; if (eq > pk) pk = eq; if (pk > 0) dd = Math.max(dd, Math.min(1, (pk - eq) / pk)); if (eq < low) low = eq; } return { dd, low }; };
+C.pct = x => (x * 100).toFixed(1).replace('.', C.DS) + C.PS;
+C.eur = x => { const v = Math.abs(x).toLocaleString(C.LOC, { maximumFractionDigits: 0 }); return (x < 0 ? '−' : '') + (C.LANG === 'en' ? '€' + v : v + ' €'); };
+C.isMajor = sym => { const s = String(sym || '').toUpperCase().replace(/[^A-Z]/g, ''); const M = ['USD', 'EUR', 'JPY', 'GBP', 'CAD', 'CHF']; return s.length >= 6 && M.includes(s.slice(0, 3)) && M.includes(s.slice(3, 6)); };
+// Valeur approximative en dollars d'une unité de chaque monnaie (pour convertir ce qui ne peut pas l'être exactement).
+C.USDVAL = { USD: 1, EUR: 1.10, GBP: 1.27, JPY: 0.0068, CHF: 1.12, CAD: 0.74, AUD: 0.66, NZD: 0.61, XAU: 2000, XAG: 25 };
+
+// ---------- les contrôles sur T0 ----------
+C.run = function (R, opt) {
+  opt = Object.assign({ capital: NaN, mcRuns: 1000, seed: 7 }, opt || {});
+  const P = R.positions, nets = P.map(p => p.net), n = nets.length;
+  const cap = isFinite(opt.capital) ? opt.capital : R.deposit;
+  const out = {}, scaled = isFinite(opt.capital) && isFinite(R.deposit) && opt.capital !== R.deposit, total = nets.reduce((a, b) => a + b, 0);
+  out.n = n; out.total = total; out.capital = cap; out.scaled = scaled;
+
+  // 1. Signature du risque
+  {
+    const withVol = P.filter(p => isFinite(p.vol));
+    const known = P.filter(p => p.sl !== undefined);
+    const noSL = P.filter(p => !(isFinite(p.sl) && p.sl > 0));
+    const shareNoSL = R.source === 'MT5' || R.hasSL ? noSL.length / Math.max(1, n) : NaN;
+    // martingale : lot plus gros juste après une perte, pour la même stratégie
+    const by = {}; for (const p of [...P].sort((a, b) => (a.open || a.close) - (b.open || b.close))) (by[p.strat || p.sym || '?'] = by[p.strat || p.sym || '?'] || []).push(p);
+    let up = 0, steps = 0;
+    for (const k in by) { const L = by[k]; for (let i = 1; i < L.length; i++) { if (!isFinite(L[i].vol) || !isFinite(L[i - 1].vol)) continue; if (L[i - 1].close <= (L[i].open || L[i].close) && L[i - 1].net < 0) { steps++; if (L[i].vol > L[i - 1].vol * 1.2) up++; } } }
+    const marti = steps > 0 && up >= 3 && up / steps >= 0.2;
+    // grille : positions du même sens, même stratégie, ouvertes ensemble à des prix de plus en plus mauvais
+    let grid = 0, gridUp = false;
+    for (const k in by) { const L = by[k].filter(p => p.open); for (let i = 0; i < L.length; i++) { let chain = 1, last = L[i], up = false; for (let j = i + 1; j < L.length && L[j].open < L[i].close; j++) { const q = L[j]; if (q.side === L[i].side && isFinite(q.price) && isFinite(last.price) && (q.side === 'buy' ? q.price < last.price : q.price > last.price)) { if (isFinite(q.vol) && isFinite(last.vol) && q.vol > last.vol * 1.05) up = true; chain++; last = q; } } if (chain > grid) grid = chain; if (chain >= 3 && up) gridUp = true; } }
+    const isGrid = grid >= 4 || (grid >= 3 && (gridUp || P.filter(p => !(isFinite(p.sl) && p.sl > 0)).length / Math.max(1, n) >= 0.10));
+    const s = R.summary || {}; const ddS = C.num(String(s['solde drawdown maximal'] || s['balance drawdown maximal'] || '').split('(')[0]), ddF = C.num(String(s['fond drawdown maximal'] || s['fonds drawdown maximal'] || s['equity drawdown maximal'] || '').split('(')[0]);
+    const ratio = isFinite(ddS) && isFinite(ddF) && ddS > 0 ? ddF / ddS : NaN;
+    const hold = P.filter(p => p.open).map(p => (p.close - p.open) / 36e5); let maxHold = hold.length ? Math.max(...hold) : NaN; { const mh = /^(\d+):(\d+)/.exec(String(s['duree maximale de tenue de position'] || s['maximal position holding time'] || '')); if (mh) maxHold = +mh[1] + mh[2] / 60; }
+    let col = 'vert', why = [];
+    if (marti) { col = 'rouge'; why.push(`probable martingale: lot increased after a loss ${up} times out of ${steps}`); }
+    if (isGrid) { col = 'rouge'; why.push(`probable grid: up to ${grid} positions in the same direction stacked at worse and worse prices` + (gridUp ? ', with lots growing at each step' : '')); }
+    if (isFinite(shareNoSL) && shareNoSL >= 0.10) { col = 'rouge'; why.push(`${C.pct(shareNoSL)} of positions without a stop`); }
+    else if (isFinite(shareNoSL) && shareNoSL > 0) { if (col === 'vert') col = 'orange'; why.push(`${C.pct(shareNoSL)} of positions without a stop`); }
+    if (isFinite(ratio) && ratio > 2) { if (col === 'vert') col = 'orange'; why.push(`equity drawdown ${ratio.toFixed(1).replace('.', C.DS)} times the balance drawdown`); }
+    if (!isFinite(shareNoSL)) { if (col === 'vert') col = 'orange'; why.push('stops unknown: the file does not give them'); }
+    if (!why.length) why.push('no martingale or grid detected, a stop on every position');
+    out.sig = { col, major: true, mesure: `${isFinite(shareNoSL) ? C.pct(shareNoSL) + ' without stop · ' : ''}max stacking ${grid} · max holding ${isFinite(maxHold) ? Math.round(maxHold) + ' h' : '—'}${isFinite(ratio) ? ' · equity/balance ' + ratio.toFixed(2).replace('.', C.DS) : ''}`, why: why.join('; '), data: { shareNoSL, up, steps, grid, gridUp, ratio, maxHold } };
+  }
+
+  // 2. Chance ou avantage
+  {
+    const m = total / n, sd = Math.sqrt(nets.reduce((a, x) => a + (x - m) * (x - m), 0) / Math.max(1, n - 1)), h = 1.96 * sd / Math.sqrt(n);
+    const lo = m - h, hi = m + h;
+    let col = 'vert', why;
+    if (m < 0) { col = 'rouge'; why = 'the average gain per trade is negative'; }
+    else if (n < 200 || lo <= 0) { col = 'orange'; why = n < 200 ? `only ${n} trades, fewer than the 200 required` : 'the interval contains zero: the gain may be due to chance';  if (lo <= 0 && m > 0) { const need = Math.ceil(Math.pow(1.96 * sd / m, 2)); why += `; with this average gain and this spread, about ${need.toLocaleString(C.LOC)} trades would be needed to establish it` + (n > 0 ? ` (${(need / n).toFixed(1).replace('.', C.DS)} times more)` : ''); } }
+    else why = 'even the lower bound of the interval stays positive';
+    out.chance = { col, major: true, mesure: `${n} trades · average gain €${m.toFixed(2).replace('.', C.DS)} · 95% interval [${lo.toFixed(2).replace('.', C.DS)}, ${hi.toFixed(2).replace('.', C.DS)}]`, why, data: { m, sd, lo, hi } };
+  }
+
+  // 3. Monte Carlo : 1 000 ordres au hasard, 10 % des trades retirés
+  if (isFinite(cap) && cap > 0) {
+    const rnd = C.rng(opt.seed), dds = []; let half = 0; const keep = Math.max(1, Math.round(n * 0.9));
+    for (let k = 0; k < opt.mcRuns; k++) {
+      const a = nets.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
+      const { dd, low } = C.maxDD(a.slice(0, keep), cap); dds.push(dd); if (low <= cap / 2) half++;
+    }
+    const p95 = C.quant(dds, 0.95), ph = half / opt.mcRuns, real = C.maxDD(nets, cap).dd;
+    let col = p95 < 0.25 ? 'vert' : p95 <= 0.40 ? 'orange' : 'rouge'; if (ph > 0.01) col = 'rouge';
+    out.mc = { col, major: false, mesure: `95th-percentile drawdown ${p95 >= 1 ? 'account emptied' : C.pct(p95)} (backtest: ${real >= 1 ? 'account emptied' : C.pct(real)}) · half the capital lost in ${C.pct(ph)} of draws`, why: col === 'vert' ? 'the worst plausible case stays moderate' : col === 'orange' ? 'the worst plausible case is heavy' : (ph > 0.01 ? 'more than a 1% risk of losing half the capital' : 'the worst plausible case exceeds 40%'), data: { p95, ph, real } };
+  } else out.mc = { col: 'gris', major: false, mesure: 'capital unknown', why: 'enter the starting capital to run this calculation' };
+
+  if (out.mc && out.sig && isFinite(out.sig.data.ratio) && out.sig.data.ratio > 2) { out.mc.why += '; caution: computed on closed trades, without the floating losses of open positions (equity drawdown ' + out.sig.data.ratio.toFixed(1).replace('.', C.DS) + ' times the balance drawdown)'; if (out.mc.col === 'vert') out.mc.col = 'orange'; }
+  // 4. Dépendance à quelques trades
+  {
+    const s = [...nets].sort((a, b) => b - a), top5 = s.slice(0, 5).reduce((a, b) => a + b, 0), wo = total - top5;
+    const k = Math.max(1, Math.round(n * 0.1)), top10 = s.slice(0, k).reduce((a, b) => a + b, 0);
+    let col, why;
+    if (wo < 0) { col = 'rouge'; why = 'without its 5 best trades, the robot loses'; }
+    else if (total > 0 && wo < total / 2) { col = 'orange'; why = 'the 5 best trades make up more than half the result'; }
+    else { col = 'vert'; why = 'the result does not rest on a few lucky trades'; }
+    out.dep = { col, major: false, mesure: `result ${C.eur(total)} · without the 5 best ${C.eur(wo)} · the best 10% of trades make ${C.eur(top10)}, all the others together ${C.eur(total - top10)}`, why, data: { wo, top10 } };
+  }
+
+  // 5. Régularité : années gagnantes
+  {
+    const y = {}; for (const p of P) { const k = p.close.getUTCFullYear(); y[k] = (y[k] || 0) + p.net; }
+    const ks = Object.keys(y), win = ks.filter(k => y[k] > 0).length, r = win / Math.max(1, ks.length);
+    const col = r >= 0.7 ? 'vert' : r >= 0.5 ? 'orange' : 'rouge';
+    out.reg = { col, major: false, mesure: `${win} winning year(s) out of ${ks.length} · ` + ks.map(k => `${k}: ${C.eur(y[k])}`).join(', '), why: ks.length < 3 ? 'fewer than three years: consistency is hard to judge' : col === 'vert' ? 'the gain is spread over time' : col === 'orange' ? 'the gain depends on a few good years' : 'fewer than one year in two is a winner', data: { years: y } };
+    if (ks.length < 3 && col === 'vert') out.reg.col = 'orange';
+  }
+
+  // 6. Compatible avec un courtier européen : levier minimal nécessaire
+  if (R.deals && isFinite(cap)) {
+    const acc = String(R.currency || 'EUR').toUpperCase(), accUSD = C.USDVAL[acc] || 1;
+    let worst = 0, worstT = null, approx = !R.currency, bal = cap, major = true; let ruined = false; const shift = cap - (isFinite(R.deposit) ? R.deposit : cap); const openVol = {};
+    for (const d of R.deals) {
+      if (isFinite(d.bal)) bal = d.bal + shift;
+      if (bal <= 0) { ruined = true; break; }
+      if (d.kind !== 'trade') continue;
+      const s = String(d.sym).toUpperCase().replace(/[^A-Z]/g, ''); if (!C.isMajor(s)) major = false;
+      const sgn = d.dir === 'in' ? 1 : (d.dir === 'out' ? -1 : 0); if (!sgn) continue;
+      const base = s.slice(0, 3), quote = s.slice(3, 6), units = d.vol * (base === 'XAU' ? 100 : base === 'XAG' ? 5000 : 100000);
+      let val; // valeur de la transaction dans la monnaie du compte
+      if (base === acc) val = units; else if (quote === acc) val = units * d.price;
+      else { val = units * (base === 'USD' ? 1 : quote === 'USD' ? d.price : (C.USDVAL[base] || 1)) / accUSD; approx = approx || (base !== 'USD' && quote !== 'USD') || acc !== 'USD'; }
+      openVol[s] = Math.max(0, (openVol[s] || 0) + sgn * val);
+      if (sgn > 0) { const tot = Object.values(openVol).reduce((a, b) => a + b, 0), lev = tot / Math.max(1e-9, bal); if (lev > worst) { worst = lev; worstT = d.t; } }
+    }
+    const allowed = major ? 30 : 20, half = allowed / 2;
+    const col = ruined ? 'rouge' : worst <= half ? 'vert' : worst <= allowed ? 'orange' : 'rouge';
+    out.lev = { col, major: true, mesure: `minimum leverage needed ${ruined ? ': not applicable, the account is emptied before the end' : '≈ ' + worst.toFixed(1).replace('.', C.DS)} on ${C.eur(cap)} (allowed: ${allowed})${worstT ? ' · worst moment: ' + worstT.toISOString().slice(0, 10) : ''}${R.leverage ? ' · test leverage: ' + R.leverage : ''}`,
+      why: col === 'vert' ? 'passes at a European broker with room to spare' : col === 'orange' ? 'passes, but the broker may close positions at the first dip' : 'orders would have been refused to a retail client in Europe', data: { worst, allowed, approx } };
+    if (approx) out.lev.why += ' (approximate currency conversion, ±10%)';
+  } else out.lev = { col: 'gris', major: true, mesure: R.deals ? 'capital unknown' : 'cannot be computed', why: R.deals ? 'enter the starting capital' : 'the full MT5 or MT4 tester report is needed (deals with volumes and prices)' };
+
+  // Verdict provisoire (T0 seul)
+  const pts = ['sig', 'chance', 'mc', 'dep', 'reg', 'lev'].map(k => out[k]).filter(x => x.col !== 'gris');
+  const red = pts.filter(x => x.col === 'rouge'), org = pts.filter(x => x.col === 'orange');
+  let v;
+  if (red.some(x => x.major) || red.length >= 3) v = 'rouge';
+  else if (red.length || org.length >= 3 || org.some(x => x.major)) v = 'orange';
+  else v = 'vert';
+  out.verdict = v;
+  return out;
+};
+
+// ---------- page 2 : après la mise en service (T4) ----------
+C.stats = function (P, cap) {
+  const n = P.length; if (!n) return { n: 0 };
+  const nets = P.map(p => p.net), total = nets.reduce((a, b) => a + b, 0);
+  const gw = nets.filter(x => x > 0).reduce((a, b) => a + b, 0), gl = -nets.filter(x => x < 0).reduce((a, b) => a + b, 0);
+  const m = total / n, sd = Math.sqrt(nets.reduce((a, x) => a + (x - m) * (x - m), 0) / Math.max(1, n - 1)), h = 1.96 * sd / Math.sqrt(n);
+  const from = P[0].open || P[0].close, to = P[n - 1].close, years = Math.max(1 / 12, (to - from) / (365.25 * 864e5));
+  const dd = isFinite(cap) ? C.maxDD(nets, cap).dd : NaN;
+  return { n, total, pf: gl > 0 ? gw / gl : Infinity, m, lo: m - h, hi: m + h, win: nets.filter(x => x > 0).length / n, from, to, years, perYear: total / years, pctYear: isFinite(cap) ? total / years / cap : NaN, dd };
+};
+C.t4 = function (before, after, cap) {
+  const A = C.stats(before, cap), B = C.stats(after, cap);
+  if (!B.n) return { col: 'gris', major: true, A, B, mesure: 'no trade after going live', why: 'a period after the go-live date is needed' };
+  let col, why;
+  if (B.total <= 0) { col = 'rouge'; why = 'the robot has been losing since it went live'; }
+  else if (B.pf < 1.2) { col = 'orange'; why = 'winning, but with a weak profit factor'; }
+  else { col = 'vert'; why = 'the robot keeps winning on data nobody could choose'; }
+  if (B.n < 100) why += `; caution: only ${B.n} trades, the verdict is fragile`;
+  const pf = x => isFinite(x) ? x.toFixed(2).replace('.', C.DS) : '∞';
+  return { col, major: true, A, B, mesure: `${B.n} trades · result ${C.eur(B.total)} · profit factor ${pf(B.pf)}` + (A.n ? ` (before: ${pf(A.pf)})` : ' · the whole tested period is after going live'), why, fragile: B.n < 100 };
+};
+// ---------- promesses tenues : T0 et T4 face aux chiffres annoncés ----------
+// Vert : gain >= moitié du gain annoncé ET drawdown <= 1,5 fois l'annoncé. Orange : l'un des deux manqué.
+// Rouge : les deux manqués, ou perte là où un gain est annoncé. Point non majeur.
+C.eqDD = R => { const s = (R && R.summary) || {}; const v = C.num(String(s['fond drawdown relatif'] || s['fonds drawdown relatif'] || s['equity drawdown relative'] || '').split('%')[0]) / 100; return isFinite(v) ? v : NaN; };
+C.promesses = function (sets, cap, pGain, pDD) {
+  // sets : [{ name:'T0', P:positions, eq:drawdown des fonds ou NaN }]
+  pGain = +pGain; pDD = +pDD;
+  const hasG = isFinite(pGain) && pGain > 0, hasD = isFinite(pDD) && pDD > 0;
+  if (!hasG && !hasD) return { col: 'gris', major: false, mesure: 'no figure announced', why: 'enter the gain and drawdown announced at release (page 2)' };
+  if (!isFinite(cap)) return { col: 'gris', major: false, mesure: 'capital unknown', why: 'enter the starting capital' };
+  const rank = { vert: 0, orange: 1, rouge: 2 }, rows = [];
+  for (const S of sets) {
+    if (!S.P || !S.P.length) continue;
+    const st = C.stats(S.P, cap), g = st.pctYear * 100;
+    const ddB = st.dd, dd = Math.max(isFinite(ddB) ? ddB : 0, isFinite(S.eq) ? S.eq : 0) * 100;
+    const gOK = !hasG || g >= pGain / 2, dOK = !hasD || dd <= 1.5 * pDD, loss = hasG && st.total <= 0;
+    const miss = (gOK ? 0 : 1) + (dOK ? 0 : 1);
+    const col = loss || miss === 2 ? 'rouge' : miss === 1 ? 'orange' : 'vert';
+    rows.push({ name: S.name, g, dd, eq: isFinite(S.eq), gOK, dOK, loss, col, n: st.n });
+  }
+  if (!rows.length) return { col: 'gris', major: false, mesure: 'no trade', why: '' };
+  const worst = rows.reduce((a, b) => rank[b.col] > rank[a.col] ? b : a);
+  const f1 = x => x.toFixed(1).replace('.', C.DS);
+  const mesure = rows.map(r => `${r.name}: ${hasG ? f1(r.g) + '%/year (announced ' + f1(pGain) + ')' : ''}${hasG && hasD ? ', ' : ''}${hasD ? 'drawdown ' + f1(r.dd) + '%' + (r.eq ? '' : ' (balance)') + ' (announced ' + f1(pDD) + ')' : ''}`).join(' · ');
+  const w = worst;
+  const why = w.col === 'vert' ? 'the announced figures are met' + (rows.length > 1 ? ' in T0 and in T4' : '')
+    : w.loss ? `loss in ${w.name} where a gain is announced`
+    : [!w.gOK ? `gain in ${w.name} below half the announced figure` : '', !w.dOK ? `drawdown in ${w.name} above 1.5 times the announced figure` : ''].filter(x => x).join('; ');
+  return { col: w.col, major: false, mesure, why: why + (!hasG || !hasD ? ' (only one figure announced: partial check)' : ''), rows };
+};
+// ---------- l'expérience des pièces de monnaie (chapitre 3) ----------
+C.coins = function (o) {
+  o = Object.assign({ n: 1000, trades: 100, gain: 50, seed: 2026, top: 10 }, o || {});
+  const rnd = C.rng(o.seed), res = [];
+  for (let s = 0; s < o.n; s++) { let a = 0, b = 0, w = 0; for (let i = 0; i < o.trades; i++) { const x = rnd() < 0.5; a += x ? o.gain : -o.gain; if (x) w++; } for (let i = 0; i < o.trades; i++) b += rnd() < 0.5 ? o.gain : -o.gain; res.push({ a, b, w }); }
+  const sorted = [...res].sort((x, y) => y.a - x.a), top = sorted.slice(0, o.top), mean = a => a.reduce((s, x) => s + x, 0) / a.length;
+  return { res, best: sorted[0], bestWin: sorted[0].w / o.trades, bestPF: (sorted[0].w) / Math.max(1, o.trades - sorted[0].w), topA: mean(top.map(x => x.a)), topB: mean(top.map(x => x.b)), topWin: top.filter(x => x.b > 0).length, allA: mean(res.map(x => x.a)), allB: mean(res.map(x => x.b)), o };
+};
+
+// ---------- page 3 : modélisation (T1 face à T0) ----------
+C.byStrat = function (P) { const by = {}; for (const p of P) { const k = p.strat || 'Whole robot'; const o = by[k] || (by[k] = { n: 0, total: 0, y: {} }); o.n++; o.total += p.net; const y = p.close.getUTCFullYear(); o.y[y] = (o.y[y] || 0) + p.net; } return by; };
+C.t1 = function (R0, R1) {
+  const t0 = R0.positions.reduce((a, p) => a + p.net, 0), t1 = R1.positions.reduce((a, p) => a + p.net, 0);
+  const flip = (t0 > 0) !== (t1 > 0) && Math.abs(t1) > 0;
+  const gap = Math.abs(t0 - t1) / Math.max(1e-9, Math.abs(t1));
+  const col = flip || gap > 0.40 ? 'rouge' : gap >= 0.15 ? 'orange' : 'vert';
+  const why = flip ? 'the two tests give results of opposite sign: the OHLC shop window says nothing about reality' : col === 'rouge' ? 'the gap exceeds 40%' : col === 'orange' ? 'noticeable gap between OHLC and real ticks' : 'OHLC mode gives a faithful picture of this robot';
+  const s0 = C.byStrat(R0.positions), s1 = C.byStrat(R1.positions), keys = [...new Set([...Object.keys(s1), ...Object.keys(s0)])];
+  const strats = keys.map(k => ({ k, a: s1[k] || { n: 0, total: 0, y: {} }, b: s0[k] || { n: 0, total: 0, y: {} } })).sort((x, y) => (y.a.n + y.b.n) - (x.a.n + x.b.n));
+  const years = [...new Set([...R0.positions, ...R1.positions].map(p => p.close.getUTCFullYear()))].sort();
+  const yr = P => { const o = {}; for (const p of P) { const y = p.close.getUTCFullYear(); o[y] = (o[y] || 0) + p.net; } return o; };
+  return { col, major: false, t0, t1, gap, flip, strats, years, y0: yr(R0.positions), y1: yr(R1.positions),
+    mesure: `OHLC ${C.eur(t1)} · real ticks ${C.eur(t0)} · gap ${flip ? 'change of sign' : C.pct(gap)}`, why };
+};
+
+// ---------- page 4 : hasard d'exécution (T2) ----------
+C.t2 = function (alea, ideal) {
+  // alea : [{label, total}] lancements en délai aléatoire (T0 compris) ; ideal : {label,total} ou null
+  const v = alea.map(x => x.total), n = v.length;
+  if (n < 2) return { col: 'gris', major: false, mesure: `${n} random-delay run`, why: 'at least two random-delay runs are needed (five for the full test)' };
+  const m = v.reduce((a, b) => a + b, 0) / n, sd = Math.sqrt(v.reduce((a, x) => a + (x - m) * (x - m), 0) / (n - 1)), cv = Math.abs(m) > 0 ? sd / Math.abs(m) : Infinity;
+  const lo = Math.min(...v), hi = Math.max(...v), mixed = lo < 0 && hi > 0;
+  let col = mixed || cv > 0.40 ? 'rouge' : cv >= 0.15 ? 'orange' : 'vert';
+  let why = mixed ? 'depending on the draw, the robot wins or loses' : col === 'rouge' ? 'the spread exceeds 40% of the mean' : col === 'orange' ? 'result sensitive to execution randomness' : 'the result depends little on the draw';
+  const alerts = [];
+  if (ideal) {
+    if (ideal.total > 0 && m <= 0) alerts.push('only wins with ideal execution');
+    else if (ideal.total > hi) alerts.push('does better without latency than with any draw: depends on execution speed');
+  }
+  if (n < 5) why += `; incomplete test: ${n} random runs out of 5`;
+  return { col, major: false, n, m, sd, cv, lo, hi, ideal, alerts,
+    mesure: `${n} random runs · from ${C.eur(lo)} to ${C.eur(hi)} · mean ${C.eur(m)} · spread ${isFinite(cv) ? C.pct(cv) : '—'}` + (ideal ? ` · zero latency ${C.eur(ideal.total)}` : ''), why: why + (alerts.length ? '; warning: ' + alerts.join('; ') : '') };
+};
+// Comparaison de fourchettes (chapitre 5.3) : un réglage améliore-t-il le robot ?
+C.ranges = function (base, variant) {
+  if (base.length < 2 || variant.length < 2) return null;
+  const r = a => ({ lo: Math.min(...a), hi: Math.max(...a), m: a.reduce((x, y) => x + y, 0) / a.length });
+  const A = r(base), B = r(variant), overlap = !(B.lo > A.hi || B.hi < A.lo);
+  return { A, B, overlap, verdict: overlap ? 'The ranges overlap: the effect of the setting is not demonstrated.' : (B.lo > A.hi ? 'The range with the setting is entirely above: the improvement is starting to be demonstrated.' : 'The range with the setting is entirely below: the setting makes the robot worse.') };
+};
+
+// ---------- page 5 : frais majorés (T3), calculés à partir de T0 ----------
+C.pipValue = function (p, R) {
+  // valeur d'un pip pour la position p, dans la monnaie du compte
+  const s = String(p.sym || R.symbol || '').toUpperCase().replace(/[^A-Z]/g, ''), base = s.slice(0, 3), quote = s.slice(3, 6);
+  const acc = String(R.currency || 'EUR').toUpperCase(), accUSD = C.USDVAL[acc] || 1;
+  const contract = base === 'XAU' ? 100 : base === 'XAG' ? 5000 : 100000, pip = base === 'XAU' ? 0.1 : base === 'XAG' ? 0.01 : quote === 'JPY' ? 0.01 : 0.0001;
+  if (!isFinite(p.vol)) return { v: NaN, approx: true };
+  const inQuote = p.vol * contract * pip, price = isFinite(p.closePrice) ? p.closePrice : p.price;
+  if (quote === acc) return { v: inQuote, approx: false };
+  if (base === acc && isFinite(price)) return { v: inQuote / price, approx: false };
+  if (quote === 'USD') return { v: inQuote / accUSD, approx: acc !== 'USD' };
+  if (base === 'USD' && isFinite(price)) return { v: inQuote / price / accUSD, approx: acc !== 'USD' };
+  return { v: inQuote * (C.USDVAL[quote] || 1) / accUSD, approx: true };
+};
+C.t3 = function (R, pips, eurPerTrade) {
+  const P = R.positions, t0 = P.reduce((a, p) => a + p.net, 0);
+  let cost = 0, unit = 0, approx = false, byPip = true;
+  for (const p of P) { const pv = C.pipValue(p, R); if (!isFinite(pv.v)) { byPip = false; break; } unit += pv.v; approx = approx || pv.approx; }
+  if (!byPip) { if (!isFinite(eurPerTrade)) return { col: 'gris', major: true, mesure: 'volumes unknown', why: 'the file does not give position sizes: enter an extra cost in euros per trade' }; unit = NaN; cost = eurPerTrade * P.length; }
+  else cost = unit * pips;
+  const t3 = t0 - cost, be = byPip && unit > 0 ? t0 / unit : (isFinite(eurPerTrade) ? t0 / P.length : NaN);
+  const col = t3 <= 0 ? 'rouge' : t3 < t0 / 2 ? 'orange' : 'vert';
+  const why = (t0 <= 0 ? 'the robot already loses without extra costs' : col === 'rouge' ? 'with these costs, the robot no longer earns anything' : col === 'orange' ? 'the extra costs eat up more than half the gain' : 'the gain withstands these extra costs') + (approx ? ' (approximate currency conversion)' : '') + '; estimate: the robot does not react to the costs as it would in a real test';
+  return { col, major: true, t0, t3, cost, perTrade: cost / P.length, n: P.length, be, byPip, approx,
+    mesure: `${byPip ? '+' + String(pips).replace('.', C.DS) + ' pip' + (pips > 1 ? 's' : '') + ' per trade' : '+' + C.eur(eurPerTrade) + ' per trade'} · cost ${C.eur(cost)} · result ${C.eur(t0)} → ${C.eur(t3)}` + (t0 > 0 && isFinite(be) ? ` · breaking point: ${byPip ? be.toFixed(2).replace('.', C.DS) + ' pip per trade' : C.eur(be) + ' per trade'}` : ''), why };
+};
+
+// ---------- page 6 : robustesse (T5, T6, T7) ----------
+C.total = R => R.positions.reduce((a, p) => a + p.net, 0);
+C.t5 = function (list) {
+  // list : [{label, rep}] deux autres marchés
+  if (!list.length) return null;
+  const rows = list.map(x => ({ label: x.label, sym: x.rep.symbol, n: x.rep.positions.length, total: C.total(x.rep) }));
+  const win = rows.filter(r => r.total > 0).length;
+  const col = win === rows.length && rows.length >= 2 ? 'vert' : win >= 1 ? 'orange' : 'rouge';
+  return { col, major: false, rows, mesure: rows.map(r => `${r.sym || r.label}: ${C.eur(r.total)} (${r.n} trades)`).join(' · '),
+    why: (col === 'vert' ? 'the robot also wins elsewhere: its idea seems general' : col === 'orange' ? 'it only wins on some of the other markets' : 'it wins on no other market: it may be exploiting a detail of a single history') + (rows.length < 2 ? '; incomplete test: only one other market' : '') };
+};
+C.t6 = function (R0, R6) {
+  if (!R6) return null;
+  const dep = R6.deposit, t0 = C.total(R0), t6 = C.total(R6);
+  const so = (R6.deals || []).some(d => d.kind === 'trade' && /^so[:\s]/i.test(d.comment || ''));
+  let minBal = dep; for (const d of R6.deals || []) if (isFinite(d.bal) && d.bal < minBal) minBal = d.bal;
+  const emptied = isFinite(dep) && minBal <= dep * 0.05;
+  const s = R6.summary || {}; let ddRel = C.num(String(s['fond drawdown relatif'] || s['fonds drawdown relatif'] || s['equity drawdown relative'] || '').split('%')[0]) / 100;
+  if (!isFinite(ddRel)) ddRel = C.maxDD(R6.positions.map(p => p.net), dep).dd;
+  const col = so || emptied ? 'rouge' : ddRel > 0.5 ? 'orange' : 'vert';
+  return { col, major: false, dep, dep0: R0.deposit, t0, t6, so, emptied, ddRel,
+    mesure: `capital ${C.eur(dep)} (T0: ${C.eur(R0.deposit)}) · result ${C.eur(t6)} (T0: ${C.eur(t0)}) · relative equity drawdown ${isFinite(ddRel) ? C.pct(ddRel) : '—'}` + (so ? ' · margin call' : '') + (emptied ? ' · account emptied' : ''),
+    why: so ? 'the broker closed positions automatically (margin call)' : emptied ? 'the account was emptied' : col === 'orange' ? 'the robot survives, but loses more than half the capital at the worst moment' : 'the robot holds up with a thinner cushion' };
+};
+C.t7 = function (R0, list) {
+  if (!list.length) return null;
+  const ki = o => o || {};
+  const rows = list.map(x => { const a = ki(R0.inputs), b = ki(x.rep.inputs), d = []; for (const k of new Set([...Object.keys(a), ...Object.keys(b)])) if ((a[k] ?? '—') !== (b[k] ?? '—')) d.push(k + ': ' + (a[k] ?? '—') + ' → ' + (b[k] ?? '—')); return { label: x.label, diff: d, n: x.rep.positions.length, total: C.total(x.rep) }; });
+  const lose = rows.filter(r => r.total <= 0).length;
+  const col = lose === 0 ? 'vert' : lose === 1 ? 'orange' : 'rouge';
+  return { col, major: false, rows, t0: C.total(R0), mesure: `${rows.length} run(s) · ${lose} losing · from ${C.eur(Math.min(...rows.map(r => r.total)))} to ${C.eur(Math.max(...rows.map(r => r.total)))} (T0: ${C.eur(C.total(R0))})`,
+    why: col === 'vert' ? 'the result holds when the settings are moved' : col === 'orange' ? 'one shifted setting is enough to make the robot lose' : 'several shifted settings make the robot lose: the result depends on overly precise values' };
+};
+
+// ===== fin core =====
+
+</script>
+<script>
+const $=s=>document.querySelector(s);
+let REP=null,NAME='';
+// ---- lecture des fichiers Excel (zip) sans bibliothèque ----
+async function zipEntries(buf){
+  const b=new Uint8Array(buf),dv=new DataView(buf);let e=-1;
+  for(let i=b.length-22;i>=Math.max(0,b.length-70000);i--){if(dv.getUint32(i,true)===0x06054b50){e=i;break;}}
+  if(e<0)throw new Error('unreadable Excel file');
+  const n=dv.getUint16(e+10,true);let p=dv.getUint32(e+16,true);const out={};
+  for(let k=0;k<n;k++){if(dv.getUint32(p,true)!==0x02014b50)break;
+    const meth=dv.getUint16(p+10,true),csz=dv.getUint32(p+20,true),nl=dv.getUint16(p+28,true),xl=dv.getUint16(p+30,true),cl=dv.getUint16(p+32,true),lo=dv.getUint32(p+42,true);
+    out[new TextDecoder().decode(b.subarray(p+46,p+46+nl))]={meth,csz,lo};p+=46+nl+xl+cl;}
+  const read=async name=>{const en=out[name];if(!en)return null;const lo=en.lo,nl=dv.getUint16(lo+26,true),xl=dv.getUint16(lo+28,true);const data=b.subarray(lo+30+nl+xl,lo+30+nl+xl+en.csz);
+    if(en.meth===0)return new TextDecoder().decode(data);
+    if(typeof DecompressionStream==='undefined')throw new Error('this browser cannot open Excel files; save the report as HTML');
+    return new TextDecoder().decode(await new Response(new Blob([data]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer());};
+  return{names:Object.keys(out),read};
+}
+async function xlsxRows(buf){
+  const z=await zipEntries(buf),P=new DOMParser();
+  const ssx=await z.read('xl/sharedStrings.xml');const ss=ssx?[...P.parseFromString(ssx,'application/xml').getElementsByTagName('si')].map(si=>si.textContent):[];
+  const sh=z.names.includes('xl/worksheets/sheet1.xml')?'xl/worksheets/sheet1.xml':z.names.filter(n=>/^xl\/worksheets\/[^/]+\.xml$/.test(n)).sort()[0];
+  if(!sh)throw new Error('no sheet in the Excel file');
+  const doc=P.parseFromString(await z.read(sh),'application/xml'),rows=[];
+  const colOf=r=>{let c=0;for(const ch of r.replace(/\d+$/,''))c=c*26+(ch.charCodeAt(0)-64);return c-1;};
+  for(const row of doc.getElementsByTagName('row')){const r=[];
+    for(const c of row.getElementsByTagName('c')){const t=c.getAttribute('t'),ref=c.getAttribute('r'),vEl=c.getElementsByTagName('v')[0];
+      let v=t==='s'?ss[+(vEl?vEl.textContent:-1)]:t==='inlineStr'?c.textContent:(vEl?vEl.textContent:'');
+      const i=ref?colOf(ref):r.length;while(r.length<i)r.push('');r[i]=v==null?'':String(v);}
+    rows.push(r);}
+  return rows;
+}
+function decode(buf){const b=new Uint8Array(buf);
+  if(b[0]===0xFF&&b[1]===0xFE)return new TextDecoder('utf-16le').decode(buf);
+  if(b[0]===0xFE&&b[1]===0xFF)return new TextDecoder('utf-16be').decode(buf);
+  try{return new TextDecoder('utf-8',{fatal:true}).decode(buf);}catch(e){return new TextDecoder('windows-1252').decode(buf);}}
+// ---- les fichiers du contrôle : un seul dépôt, partagé par toutes les pages ----
+let FILES=[];
+const ROLES={T0:'T0 · reference (real ticks)',T1:'T1 · same test in OHLC',T2a:'T2a · rerun, random delay',T2b:'T2b · rerun, random delay',T2c:'T2c · rerun, random delay',T2d:'T2d · rerun, random delay',T2e:'T2e · zero latency (ideal)',T5a:'T5a · other market',T5b:'T5b · other market',T6:'T6 · reduced capital',T7:'T7 · shifted setting',T4:'T4 · after going live',V:'Variant (setting to evaluate)','':'— not used'};
+const MULTI=new Set(['V','T7','']);
+const DB={db:null,async open(){if(this.db)return this.db;this.db=await new Promise((res,rej)=>{const r=indexedDB.open('crible',1);r.onupgradeneeded=()=>r.result.createObjectStore('files',{keyPath:'name'});r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error);});return this.db;},
+  async tx(mode,fn){try{const db=await this.open();return await new Promise((res,rej)=>{const t=db.transaction('files',mode),st=t.objectStore('files'),q=fn(st);t.oncomplete=()=>res(q&&q.result);t.onerror=()=>rej(t.error);});}catch(e){return undefined;}},
+  put(o){return this.tx('readwrite',st=>st.put(o));},del(n){return this.tx('readwrite',st=>st.delete(n));},all(){return this.tx('readonly',st=>st.getAll());},clear(){return this.tx('readwrite',st=>st.clear());}};
+async function parseBuf(name,buf){
+  if(/\.xlsx$/i.test(name)){const rows=await xlsxRows(buf),r=C.parseMT5(rows);if(!r.error)return r;const t=C.parseTable(rows);return t.error?r:t;}
+  const text=decode(buf);
+  if(/<table|<html/i.test(text.slice(0,20000))){const doc=new DOMParser().parseFromString(text,'text/html');return C.parseReport([...doc.querySelectorAll('tr')].map(tr=>[...tr.children].map(td=>td.textContent)),doc.title);}
+  return C.parseCSV(text);}
+const readAny=async file=>parseBuf(file.name,await file.arrayBuffer());
+function nameRole(name){
+  let m=/(?:^|[^A-Z0-9])[Tt]2([a-eA-E])(?=[_\-\s.]|$)/.exec(name);if(m)return 'T2'+m[1].toLowerCase();
+  m=/(?:^|[^A-Z0-9])[Tt]5([abAB])(?=[_\-\s.]|$)/.exec(name);if(m)return 'T5'+m[1].toLowerCase();
+  if(/(?:^|[^A-Z0-9])[Tt]6(?=[_\-\s.]|$)/.test(name))return 'T6';
+  if(/(?:^|[^A-Z0-9])[Tt]7[a-zA-Z]?(?=[_\-\s.]|$)/.test(name))return 'T7';
+  m=/(?:^|[^A-Z0-9])[Tt]([0-7])(?=[_\-\s.]|$)/.exec(name);
+  if(m)return ['0','1','4'].includes(m[1])?'T'+m[1]:'';
+  return null;}
+function guessRole(name,rep){
+  const nr=nameRole(name);if(nr!==null)return nr;
+  if(rep.error)return '';
+  const real=C.tickKind(rep)!=='non';
+  const has=r=>FILES.some(f=>f.role===r);
+  if(!real)return has('T1')?'':'T1';
+  if(!has('T0'))return 'T0';
+  const t0=pick('T0');const ki=o=>JSON.stringify(Object.entries(o||{}).sort());
+  if(t0&&t0.rep.expert===rep.expert&&rep.symbol&&t0.rep.symbol&&rep.symbol!==t0.rep.symbol)return has('T5a')?(has('T5b')?'':'T5b'):'T5a';
+  if(t0&&t0.rep.expert===rep.expert&&t0.rep.period===rep.period&&isFinite(rep.deposit)&&isFinite(t0.rep.deposit)&&rep.deposit!==t0.rep.deposit)return has('T6')?'':'T6';const same=t0&&t0.rep.expert===rep.expert&&t0.rep.period===rep.period;const sameIn=same&&ki(t0.rep.inputs)===ki(rep.inputs);
+  if(same&&!sameIn)return 'V';
+  if(same){if(/sans.?al[eé]a|id[eé]al|latence|latency|z[eé]ro|0 ?ms/i.test(name))return has('T2e')?'V':'T2e';
+    for(const r of ['T2a','T2b','T2c','T2d'])if(!has(r))return r;return 'V';}
+  return has('T4')?'':'T4';}
+async function addFiles(list){
+  for(const file of list){
+    if(!/\.(xlsx|html?|csv|txt)$/i.test(file.name))continue;
+    const buf=await file.arrayBuffer();let rep;try{rep=await parseBuf(file.name,buf);}catch(e){rep={error:e.message};}
+    FILES=FILES.filter(f=>f.name!==file.name);
+    const role=guessRole(file.name,rep);if(role&&!MULTI.has(role))FILES.forEach(f=>{if(f.role===role)f.role='';});
+    FILES.push({name:file.name,rep,role});
+    if(!rep.error)DB.put({name:file.name,buf,role});
+  }
+  saveRoles();sync();}
+function saveRoles(){for(const f of FILES)DB.tx('readwrite',st=>{const q=st.get(f.name);q.onsuccess=()=>{if(q.result){q.result.role=f.role;q.result.manual=!!f.manual;st.put(q.result);}};return null;});}
+function pick(role){const f=FILES.find(x=>x.role===role&&!x.rep.error);return f?f:null;}
+function sync(){
+  const f0=pick('T0'),f1=pick('T1'),f4=pick('T4');
+  const prev=REP;REP=f0?f0.rep:null;NAME=f0?f0.name:'';REP1=f1?f1.rep:null;NAME1=f1?f1.name:'';REP4=f4?f4.rep:null;NAME4=f4?f4.name:'';
+  if(REP&&REP!==prev&&isFinite(REP.deposit))$('#cap').value=REP.deposit;
+  if(REP4&&!$('#sale').value){const d=REP4.positions[0].open||REP4.positions[0].close;$('#sale').value=d.toISOString().slice(0,10);}
+  renderFiles();run();}
+function renderProg(){
+  const ep=[['T0','T0'],['T1','T1'],['T2',['T2a','T2b','T2c','T2d','T2e']],['T3','auto'],['T4','T4'],['T5',['T5a','T5b']],['T6','T6'],['T7','multiT7']];
+  let done=0,av=0,html='';
+  for(const [lab,r] of ep){if(r==='multiT7'){av++;const n=FILES.filter(f=>f.role==='T7').length;if(n)done++;html+=`<span class="chip ${n?'ok':''}">T7${n?' · '+n+' run'+(n>1?'s':''):''}</span>`;continue;}if(r==='auto'){av++;if(pick('T0')){done++;html+=`<span class="chip ok">${lab} · computed</span>`;}else html+=`<span class="chip">${lab}</span>`;continue;}if(!r){html+=`<span class="chip" title="not yet in the Crible">${lab} · coming</span>`;continue;}av++;
+    const n=Array.isArray(r)?r.filter(x=>pick(x)).length:(pick(r)?1:0),full=Array.isArray(r)?n===r.length:n===1;
+    if(lab==='T4'&&!n&&$('#sale').value){done++;html+=`<span class="chip ok">T4 · by date</span>`;continue;}
+    if(full)done++;html+=`<span class="chip ${full?'ok':''}">${lab}${Array.isArray(r)?' · '+n+'/'+r.length:full?' ✓':''}</span>`;}
+  $('#prog').innerHTML=FILES.length?`<span class="expl">Tests loaded: ${done} of ${av} available · </span>`+html:'';}
+function inputDiff(a,b){const out=[];if(!a||!b)return out;const ks=new Set([...Object.keys(a),...Object.keys(b)]);for(const k of ks)if((a[k]??'—')!==(b[k]??'—'))out.push(k+': '+(a[k]??'—')+' → '+(b[k]??'—'));return out;}
+function renderFiles(){renderProg();const T0=pick('T0');
+  const box=$('#files');box.innerHTML='';
+  for(const f of FILES){
+    const row=document.createElement('div');row.className='fl';
+    const sel=document.createElement('select');for(const[k,v]of Object.entries(ROLES)){const o=document.createElement('option');o.value=k;o.textContent=v;if(k===f.role)o.selected=true;sel.append(o);}
+    sel.onchange=()=>{if(!MULTI.has(sel.value))FILES.forEach(x=>{if(x!==f&&x.role===sel.value)x.role='';});f.role=sel.value;f.manual=true;saveRoles();sync();};
+    const r=f.rep,det=r.error?'<span style="color:var(--rouge)">'+esc(r.error)+'</span>':`${esc(r.expert||'')} · ${r.positions.length} trades · ${r.positions[0].close.toISOString().slice(0,10)} → ${r.positions[r.positions.length-1].close.toISOString().slice(0,10)} · ${esc(r.quality||r.source)}`;
+    let dif='';if(T0&&f!==T0&&!r.error&&r.inputs&&T0.rep.inputs&&r.expert===T0.rep.expert){const d=inputDiff(T0.rep.inputs,r.inputs);if(d.length)dif='<br><span class="expl" style="color:var(--orange)"><b>Settings different from T0:</b> '+esc(d.slice(0,6).join('; '))+(d.length>6?' … ('+d.length+' in total)':'')+'</span>';}
+    const nm=document.createElement('span');nm.className='nm';nm.innerHTML='<b>'+esc(f.name)+'</b><br><span class="expl">'+det+'</span>'+dif;
+    const x=document.createElement('button');x.className='xbtn';x.title='Remove';x.textContent='×';x.onclick=()=>{FILES=FILES.filter(y=>y!==f);DB.del(f.name);sync();};
+    const dl=document.createElement('button');dl.className='xbtn';dl.title='Download a copy of this file';dl.textContent='⬇';dl.onclick=async()=>{const all=await DB.all()||[];const o=all.find(y=>y.name===f.name);if(!o){alert('Copy not found in this browser.');return;}const u=URL.createObjectURL(new Blob([o.buf]));const l=document.createElement('a');l.href=u;l.download=f.name;document.body.append(l);l.click();l.remove();setTimeout(()=>URL.revokeObjectURL(u),2000);};
+    if(!r.error)row.append(sel);row.append(nm,dl,x);box.append(row);}
+  if(!FILES.length)box.innerHTML='<p class="expl">No report loaded. Name your files as in the protocol (CT_MyEA_T0.xlsx, CT_MyEA_T1.xlsx…) and the page sorts them by itself; otherwise it guesses: real ticks → T0, OHLC → T1. The role can be changed in the list.</p>';}
+async function restore(){
+  try{const s=JSON.parse(localStorage.getItem('crible_set')||'{}');if(s.sale)$('#sale').value=s.sale;if(s.cap)$('#cap').value=s.cap;if(s.pg)$('#pgain').value=s.pg;if(s.pd)$('#pdd').value=s.pd;}catch(e){}
+  const all=await DB.all()||[];
+  for(const o of all){let rep;try{rep=await parseBuf(o.name,o.buf);}catch(e){rep={error:e.message};}const nr=nameRole(o.name);FILES.push({name:o.name,rep,role:(!o.manual&&nr)?nr:(o.role||''),manual:!!o.manual});}
+  {const seen={};for(const f of [...FILES.filter(x=>x.manual),...FILES.filter(x=>!x.manual)]){if(!f.role||MULTI.has(f.role))continue;if(seen[f.role])f.role='';else seen[f.role]=1;}}
+  saveRoles();
+  const cap=$('#cap').value;sync();if(cap)$('#cap').value=cap;run();if(!FILES.length)document.querySelector('.tab[data-p=p0]').click();}
+function saveSet(){try{localStorage.setItem('crible_set',JSON.stringify({sale:$('#sale').value,cap:$('#cap').value,pg:$('#pgain').value,pd:$('#pdd').value}));}catch(e){}}
+function esc(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;');}
+const LBL={t5:'Other markets (T5)',t6:'Reduced capital (T6)',t7:'Sensitivity (T7)',t3:'Higher costs (T3)',t2:'Execution randomness (T2)',t1:'Test accuracy (T1)',t4:'After going live (T4)',prom:'Promises kept',sig:'Risk signature',chance:'Luck or edge',mc:'Monte Carlo',dep:'Dependence on a few trades',reg:'Consistency',lev:'European broker'};
+const COL={vert:'green',orange:'orange',rouge:'red',gris:'not computed'};
+const VTXT={vert:'Green card',orange:'Orange card',rouge:'Red card'};
+function run(){
+  const o=$('#out');
+  if(!REP){o.innerHTML='';return;}
+  if(REP.error){o.innerHTML='<div class="err">'+esc(NAME)+': '+esc(REP.error)+'</div>';return;}
+  const cap=parseFloat($('#cap').value);
+  const R=C.run(REP,{capital:cap});
+  const T=t4result();renderT4(T);const T1=t1result();renderT1(T1);if(T1)R.t1=T1;const T2=t2result();renderT2(T2);if(T2&&!T2.empty&&T2.col!=='gris')R.t2=T2;const T3=t3result();renderT3(T3);if(T3&&T3.col!=='gris')R.t3=T3;const X=robResult();renderRob(X);if(X){if(X.t5)R.t5=X.t5;if(X.t6)R.t6=X.t6;if(X.t7)R.t7=X.t7;}
+  if(T&&T.col!=='gris')R.t4=T;const PR=promResult();renderProm(PR);if(PR&&PR.col!=='gris')R.prom=PR;
+  if(R.t4||R.t1||R.t2||R.t3||R.t5||R.t6||R.t7||R.prom){const pts=['sig','chance','mc','dep','reg','lev','t4','t1','t2','t3','t5','t6','t7','prom'].map(k=>R[k]).filter(x=>x&&x.col!=='gris');const red=pts.filter(x=>x.col==='rouge'),org=pts.filter(x=>x.col==='orange');R.verdict=(red.some(x=>x.major)||red.length>=3)?'rouge':(red.length||org.length>=3||org.some(x=>x.major))?'orange':'vert';}
+  const first=REP.positions[0].close,last=REP.positions[REP.positions.length-1].close,fd=d=>d.toISOString().slice(0,10).split('-').reverse().join('/');
+  const TK=C.tickKind(REP);if(TK!=='reel'&&R.verdict==='vert'){R.verdict='orange';R.capped=true;}
+  const reasons=['t4','t3','sig','chance','lev','mc','dep','reg','t1','t2','t5','t6','t7','prom'].filter(k=>R[k]).map(k=>[k,R[k]]).filter(([k,x])=>x.col==='rouge'||(x.col==='orange'&&x.major));
+  if(!reasons.length&&R.verdict!=='vert'&&!R.capped)['t4','t3','sig','chance','lev','mc','dep','reg','t1','t2','t5','t6','t7','prom'].filter(k=>R[k]).forEach(k=>{if(R[k].col==='orange')reasons.push([k,R[k]]);});
+  reasons.splice(3);
+  const FULL=!!(R.t1&&R.t2&&R.t3&&R.t4&&R.t5&&R.t6&&R.t7);
+  const vtxt=VTXT[R.verdict];
+  let h='';
+  h+=`<div class="card"><div class="id">
+   <div><b>Robot</b>${esc(REP.expert||NAME)}</div><div><b>Symbol</b>${esc(REP.symbol||'—')}</div>
+   <div><b>Period</b>${fd(first)} → ${fd(last)}</div><div><b>Trades</b>${R.n}</div>
+   <div><b>Capital</b>${isFinite(R.capital)?C.eur(R.capital):'—'}${REP.currency&&!/^eur/i.test(REP.currency)?' (account in '+esc(REP.currency)+')':''}</div><div><b>Net result</b>${C.eur(R.total)}</div>
+   <div><b>Modelling</b>${esc(REP.quality||'unknown')}</div><div><b>Source</b>${REP.source==='MT5'?'MT5 tester report':REP.source==='MT4'?'MT4 tester report':'trade list file'}</div></div></div>`;
+  if(REP.source==='MT4')h+=`<div class="note">MT4 report. This tester has no real ticks: in “Every tick” mode it builds ticks from the candles, and the stated quality (${esc(REP.mq||'unknown')}) only exceeds 90% with complete minute data, and 99% with an imported tick history. ${C.tickKind(REP)==='non'?'This test is not even in “Every tick”: the results below are roughly those of an OHLC test, and therefore suspect.':'The protocol requires real ticks for T0: treat the results with caution and, if you can, rerun the test in MT5.'} The MT4 report does not give the account currency: the Crible assumes the euro.</div>`;
+  if(REP.source==='MT5'&&!/r[ée]el/i.test(REP.quality||''))h+=`<div class="note">This backtest is not in real ticks: MT5 says “${esc(REP.quality||'unknown quality')}”, without the words “real ticks”. The protocol requires real ticks for T0: the results below may be misleading.</div>`;
+  if(!isFinite(cap))h+=`<div class="note">Enter the starting capital, then click Recalculate: the Monte Carlo and leverage checks need it.</div>`;
+  if(R.scaled)h+=`<div class="note">Capital changed: the calculations keep the <b>lots from the report</b>. A robot that sizes its lots to the capital would not have taken the same positions; for an exact result, rerun the backtest with this capital.</div>`;
+  h+=`<div class="card verdict"><div class="carte ${R.verdict}">${COL[R.verdict].toUpperCase()}</div><div>
+   <div style="font-size:20px;font-weight:700">${vtxt} <span class="mute" style="font-size:14px;font-weight:400">— ${FULL?'complete, on all eight tests':'provisional, on '}${FULL?'':['T0',R.t1?'T1':'',R.t2?'T2':'',R.t3?'T3':'',R.t4?'T4':'',R.t5?'T5':'',R.t6?'T6':'',R.t7?'T7':''].filter(x=>x).join(', ').replace(/, ([^,]*)$/,' and $1')}${FULL?'':(R.t1||R.t2||R.t3||R.t4||R.t5||R.t6||R.t7||R.prom?'':' only')}</span></div>
+   ${R.capped?`<div style="margin-top:6px"><b>Card capped at orange:</b> T0 is not a real-tick test (${TK==='mt4'?'MT4 has none':TK==='inconnu'?'trade list file: modelling unknown':'approximate modelling'}). Without real ticks, no robot can get a green card.</div>`:''}<div style="margin-top:6px">${reasons.length?'Main reasons: '+reasons.map(([k,x])=>'<b>'+LBL[k]+'</b>').join('; ')+'.':(R.capped?'Otherwise, no red point and no major point in orange.':'No red point, no major point in orange.')}</div>
+   <div class="expl">Rule: red if a major point is red or if three points are red; orange if a point is red, if a major point is orange or if three points are orange; green otherwise. The card cannot be green if T0 is not in real ticks.</div></div></div>`;
+  h+=`<div class="card"><table><tr><th style="width:24%">Control point</th><th>Measurement</th><th style="width:11%">Colour</th></tr>`;
+  for(const k of ['sig','chance','mc','dep','reg','lev','t3','t4','prom','t1','t2','t5','t6','t7']){const x=R[k];if(!x)continue;
+    h+=`<tr><td><b>${LBL[k]}</b>${x.major?'<span class="maj">major</span>':''}</td><td>${esc(x.mesure)}<div class="expl">${esc(x.why)}</div></td><td><span class="pill ${x.col}">${COL[x.col]}</span></td></tr>`;}
+  h+=`</table><div class="row noprint" style="margin-top:12px"><button class="ghost" onclick="window.print()">Print the report card</button></div></div>`;
+  o.innerHTML=h;
+}
+
+// ---- page 2 ----
+let REP4=null,NAME4='';
+function t4result(){
+  if(!REP||REP.error)return null;
+  const sv=$('#sale').value,d=sv?Date.parse(sv+'T00:00:00Z'):NaN,cap=parseFloat($('#cap').value);
+  if(REP4&&!REP4.error){const after=isFinite(d)?REP4.positions.filter(p=>(p.open||p.close)>=d):REP4.positions;const before=isFinite(d)?REP.positions.filter(p=>p.close<d):REP.positions;return C.t4(before,after,cap);}
+  if(!isFinite(d))return null;
+  return C.t4(REP.positions.filter(p=>p.close<d),REP.positions.filter(p=>(p.open||p.close)>=d),cap);
+}
+function promResult(){
+  if(!REP||REP.error)return null;
+  const pg=$('#pgain').value,pd=$('#pdd').value;if(!pg&&!pd)return null;
+  const cap=parseFloat($('#cap').value),cp=isFinite(cap)?cap:REP.deposit;
+  const sv=$('#sale').value,d=sv?Date.parse(sv+'T00:00:00Z'):NaN;const sets=[{name:'T0',P:REP.positions,eq:C.eqDD(REP)}];
+  if(REP4&&!REP4.error)sets.push({name:'T4',P:isFinite(d)?REP4.positions.filter(p=>(p.open||p.close)>=d):REP4.positions,eq:isFinite(d)?NaN:C.eqDD(REP4)});
+  else if(isFinite(d)){const a=REP.positions.filter(p=>(p.open||p.close)>=d);if(a.length)sets.push({name:'T4',P:a,eq:NaN});}
+  return C.promesses(sets,cp,pg===''?NaN:parseFloat(pg),pd===''?NaN:parseFloat(pd));
+}
+function renderProm(T){
+  const o=$('#outp');if(!T){o.innerHTML='';return;}
+  o.innerHTML=`<div class="card verdict"><div class="carte ${T.col==='gris'?'orange':T.col}">${T.col==='gris'?'—':COL[T.col].toUpperCase()}</div><div><div style="font-size:20px;font-weight:700">Promises kept: ${COL[T.col]}</div><div style="margin-top:6px">${esc(T.mesure)}</div><div class="expl">${esc(T.why)}. Rule: green if the measured gain reaches half the announced gain and the drawdown stays below 1.5 times the announced one; orange if one of the two is missed; red if both are, or in case of a loss. Not a major point. The drawdown is the equity drawdown when the report gives it, otherwise the balance drawdown, which is more flattering.</div></div></div>`;
+}
+function renderT4(T){
+  const o=$('#out4');
+  if(!REP||REP.error){o.innerHTML='<div class="note">First drop the T0 report at the top of the page.</div>';return;}
+  if(!T){o.innerHTML='<div class="note">Enter the go-live date, or drop a T4 report.</div>';return;}
+  const A=T.A,B=T.B,fd=d=>d?d.toISOString().slice(0,10).split('-').reverse().join('/'):'—',pf=x=>!isFinite(x)?'∞':x.toFixed(2).replace('.',C.DS),e2=x=>isFinite(x)?'€'+x.toFixed(2).replace('.',C.DS):'—';
+  const row=(l,a,b)=>`<tr><td>${l}</td><td class="num">${a}</td><td class="num">${b}</td></tr>`;
+  let h=`<div class="card verdict"><div class="carte ${T.col==='gris'?'orange':T.col}">${T.col==='gris'?'—':COL[T.col].toUpperCase()}</div><div><div style="font-size:20px;font-weight:700">After going live: ${COL[T.col]}</div><div style="margin-top:6px">${esc(T.mesure)}</div><div class="expl">${esc(T.why)}</div></div></div>`;
+  if(B.n){h+=`<div class="card"><table><tr><th></th><th class="num">Before (the shop window)</th><th class="num">After (what came next)</th></tr>`+
+   row('Period',A.n?fd(A.from)+' → '+fd(A.to):'—',fd(B.from)+' → '+fd(B.to))+
+   row('Trades',A.n||'—',B.n)+
+   row('Result',A.n?C.eur(A.total):'—',C.eur(B.total))+
+   row('Gain per year',A.n?C.eur(A.perYear)+(isFinite(A.pctYear)?' ('+C.pct(A.pctYear)+')':''):'—',C.eur(B.perYear)+(isFinite(B.pctYear)?' ('+C.pct(B.pctYear)+')':''))+
+   row('Profit factor',A.n?pf(A.pf):'—',pf(B.pf))+
+   row('Average gain per trade',A.n?e2(A.m):'—',e2(B.m))+
+   row('95% interval of the average gain',A.n?`[${e2(A.lo)}, ${e2(A.hi)}]`:'—',`[${e2(B.lo)}, ${e2(B.hi)}]`)+
+   row('Winning trades',A.n?C.pct(A.win):'—',C.pct(B.win))+
+   row('Maximum drawdown',A.n&&isFinite(A.dd)?C.pct(A.dd):'—',isFinite(B.dd)?C.pct(B.dd):'—')+`</table>`;
+   if(A.n&&A.perYear>0)h+=`<p class="expl" style="margin-top:10px">${B.perYear<0?`After going live, the robot loses ${C.eur(-B.perYear)} per year, whereas it was earning ${C.eur(A.perYear)} before.`:`After going live, the robot earns per year ${C.pct(B.perYear/A.perYear)} of what it earned before.`}</p>`;
+   h+='</div>';}
+  if(REP4&&C.tickKind(REP4)!=='reel'&&REP4.source!=='CSV')h+=`<div class="note">The T4 report is not in real ticks: the tester says “${esc(REP4.quality||'unknown')}”.</div>`;
+  o.innerHTML=h;
+}
+function coins(){
+  const k=C.coins({n:+$('#kn').value,trades:+$('#kt').value,gain:+$('#kg').value,seed:+$('#ks').value});
+  const pts=k.res,mx=Math.max(...pts.map(p=>Math.max(Math.abs(p.a),Math.abs(p.b))))||1,W=420,H=300,P=36,sx=x=>P+(x+mx)/(2*mx)*(W-2*P),sy=y=>H-P-(y+mx)/(2*mx)*(H-2*P);
+  const top=new Set([...pts].sort((x,y)=>y.a-x.a).slice(0,10));
+  let svg=`<svg viewBox="0 0 ${W} ${H}" style="width:100%;max-width:${W}px;background:#fff"><line x1="${sx(0)}" y1="${P/2}" x2="${sx(0)}" y2="${H-P}" stroke="#ccc"/><line x1="${P}" y1="${sy(0)}" x2="${W-P/2}" y2="${sy(0)}" stroke="#ccc"/>`;
+  for(const p of pts)svg+=`<circle cx="${sx(p.a).toFixed(1)}" cy="${sy(p.b).toFixed(1)}" r="${top.has(p)?3.5:1.6}" fill="${top.has(p)?'#b3261e':'#2a5d8f'}" opacity="${top.has(p)?1:.35}"/>`;
+  svg+=`<text x="${W/2}" y="${H-8}" font-size="11" text-anchor="middle" fill="#6b6f76">result on the first series (the past) →</text><text x="12" y="${H/2}" font-size="11" text-anchor="middle" fill="#6b6f76" transform="rotate(-90 12 ${H/2})">result on the next series (the future) →</text></svg>`;
+  const t=k.o.trades;
+  $('#kout').innerHTML=`<div class="two" style="margin-top:12px"><div><table>
+   <tr><th></th><th class="num">The past</th><th class="num">The future</th></tr>
+   <tr><td>The best of ${k.o.n}</td><td class="num">${C.eur(k.best.a)}, ${C.pct(k.bestWin)} winners</td><td class="num">${C.eur(k.best.b)}</td></tr>
+   <tr><td>Average of the ten best</td><td class="num">${C.eur(k.topA)}</td><td class="num">${C.eur(k.topB)}</td></tr>
+   <tr><td>Ten best still winning</td><td class="num">10 out of 10</td><td class="num">${k.topWin} out of 10</td></tr>
+   <tr><td>Average of all</td><td class="num">${C.eur(k.allA)}</td><td class="num">${C.eur(k.allB)}</td></tr></table>
+   <p class="expl">The best one would show a profit factor of ${k.bestPF.toFixed(2).replace('.',C.DS)}. Yet it is only a coin. Change the draw number: the figures change, the lesson stays.</p></div>
+   <div>${svg}<p class="expl">Each dot is a strategy. In red, the ten “best” of the past: in the future, they scatter like all the others.</p></div></div>`;
+}
+
+// ---- page 3 ----
+let REP1=null,NAME1='';
+function t1result(){return REP&&!REP.error&&REP1&&!REP1.error?C.t1(REP,REP1):null;}
+function renderT1(T){
+  const o=$('#out1');
+  if(!REP||REP.error){o.innerHTML='<div class="note">First drop the T0 report (real ticks) at the top of the page.</div>';return;}
+  if(!T){o.innerHTML='<div class="note">Drop the T1 report (in “1 minute OHLC”) at the top of the page, or choose its role in the list.</div>';return;}
+  let warn='';
+  if(C.tickKind(REP)==='non')warn+=`<div class="note">The T0 report is not in real ticks (“${esc(REP.quality||'unknown')}”): the comparison is meaningless.</div>`;
+  if(C.tickKind(REP1)!=='non'&&REP1.source!=='CSV')warn+=`<div class="note">The T1 report is tick-accurate: it should be in “1 minute OHLC” (MT5) or “Control points” (MT4).</div>`;
+  if(REP1.expert&&REP.expert&&REP1.expert!==REP.expert)warn+=`<div class="note">The two reports do not have the same EA name (${esc(REP1.expert)} / ${esc(REP.expert)}).</div>`;
+  const col=x=>x<0?'style="color:var(--rouge)"':'';
+  let h=warn+`<div class="card verdict"><div class="carte ${T.col}">${COL[T.col].toUpperCase()}</div><div><div style="font-size:20px;font-weight:700">Test accuracy: ${COL[T.col]}</div><div style="margin-top:6px">${esc(T.mesure)}</div><div class="expl">${esc(T.why)}</div></div></div>`;
+  h+=`<div class="card"><h2 style="margin-top:0">Strategy by strategy</h2><table><tr><th>Strategy</th><th class="num">OHLC trades</th><th class="num">OHLC result</th><th class="num">Real-tick trades</th><th class="num">Real-tick result</th><th class="num">Difference</th></tr>`;
+  for(const s of T.strats)h+=`<tr><td>${esc(s.k)}</td><td class="num">${s.a.n}</td><td class="num" ${col(s.a.total)}>${C.eur(s.a.total)}</td><td class="num">${s.b.n}</td><td class="num" ${col(s.b.total)}>${C.eur(s.b.total)}</td><td class="num" ${col(s.b.total-s.a.total)}>${C.eur(s.b.total-s.a.total)}</td></tr>`;
+  h+=`<tr><td><b>Total</b></td><td class="num"><b>${REP1.positions.length}</b></td><td class="num" ${col(T.t1)}><b>${C.eur(T.t1)}</b></td><td class="num"><b>${REP.positions.length}</b></td><td class="num" ${col(T.t0)}><b>${C.eur(T.t0)}</b></td><td class="num" ${col(T.t0-T.t1)}><b>${C.eur(T.t0-T.t1)}</b></td></tr></table>`;
+  if(T.strats.length===1)h+=`<p class="expl">The report does not distinguish strategies (no comment on the orders): a single line.</p>`;
+  h+=`</div><div class="card"><h2 style="margin-top:0">Year by year</h2><table><tr><th>Year</th><th class="num">OHLC</th><th class="num">Real ticks</th></tr>`;
+  for(const y of T.years)h+=`<tr><td>${y}</td><td class="num" ${col(T.y1[y]||0)}>${C.eur(T.y1[y]||0)}</td><td class="num" ${col(T.y0[y]||0)}>${C.eur(T.y0[y]||0)}</td></tr>`;
+  h+=`</table></div>`;
+  o.innerHTML=h;
+}
+
+// ---- page 4 ----
+function t2result(){
+  if(!REP||REP.error)return null;
+  const tot=r=>r.positions.reduce((a,p)=>a+p.net,0);
+  const alea=[{label:'T0',name:NAME,rep:REP,total:tot(REP)}];
+  for(const r of ['T2a','T2b','T2c','T2d']){const f=pick(r);if(f)alea.push({label:r,name:f.name,rep:f.rep,total:tot(f.rep)});}
+  const fe=pick('T2e'),ideal=fe?{label:'T2e',name:fe.name,rep:fe.rep,total:tot(fe.rep)}:null;
+  const vars=FILES.filter(f=>f.role==='V'&&!f.rep.error).map(f=>({label:'Variant',name:f.name,rep:f.rep,total:tot(f.rep)}));
+  if(alea.length<2&&!ideal&&!vars.length)return {empty:true};
+  const T=C.t2(alea,ideal);T.alea=alea;T.vars=vars;T.cmp=C.ranges(alea.map(x=>x.total),vars.map(x=>x.total));return T;}
+function renderT2(T){
+  const o=$('#out2');
+  if(!REP||REP.error){o.innerHTML='<div class="note">First drop the T0 report at the top of the page.</div>';return;}
+  if(!T||T.empty){o.innerHTML='<div class="note">No T2 report loaded yet.</div>';return;}
+  const cap=REP.deposit,pf=x=>!isFinite(x)?'∞':x.toFixed(2).replace('.',C.DS),col=x=>x<0?'style="color:var(--rouge)"':'';
+  let h=`<div class="card verdict"><div class="carte ${T.col==='gris'?'orange':T.col}">${T.col==='gris'?'—':COL[T.col].toUpperCase()}</div><div><div style="font-size:20px;font-weight:700">Execution randomness: ${COL[T.col]}</div><div style="margin-top:6px">${esc(T.mesure)}</div><div class="expl">${esc(T.why)}</div></div></div>`;
+  h+=`<div class="card"><table><tr><th>Run</th><th>Delay</th><th class="num">Trades</th><th class="num">Result</th><th class="num">Profit factor</th><th class="num">Drawdown</th><th>File</th></tr>`;
+  const row=(x,d)=>{const s=C.stats(x.rep.positions,cap);return `<tr><td><b>${x.label}</b></td><td>${d}</td><td class="num">${s.n}</td><td class="num" ${col(x.total)}>${C.eur(x.total)}</td><td class="num">${pf(s.pf)}</td><td class="num">${isFinite(s.dd)?C.pct(s.dd):'—'}</td><td class="expl">${esc(x.name)}</td></tr>`;};
+  for(const x of T.alea)h+=row(x,'random');
+  if(T.ideal)h+=row(T.ideal,'zero latency');
+  for(const x of T.vars)h+=row(x,'variant');
+  h+=`</table>`;
+  if(T.col!=='gris'){
+    const W=560,H=70,P=20,all=[...T.alea.map(x=>x.total),...(T.ideal?[T.ideal.total]:[]),...T.vars.map(x=>x.total)],mn=Math.min(0,...all),mx=Math.max(0,...all),sx=v=>P+(v-mn)/((mx-mn)||1)*(W-2*P);
+    let svg=`<svg viewBox="0 0 ${W} ${H}" style="width:100%;max-width:${W}px;margin-top:12px"><line x1="${sx(0)}" y1="8" x2="${sx(0)}" y2="${H-16}" stroke="#ccc"/><text x="${sx(0)}" y="${H-3}" font-size="10" text-anchor="middle" fill="#6b6f76">€0</text>`;
+    svg+=`<rect x="${sx(T.lo)}" y="18" width="${Math.max(2,sx(T.hi)-sx(T.lo))}" height="14" fill="#2a5d8f" opacity=".18"/>`;
+    for(const v of T.alea.map(x=>x.total))svg+=`<circle cx="${sx(v)}" cy="25" r="4" fill="#2a5d8f"/>`;
+    if(T.ideal)svg+=`<path d="M${sx(T.ideal.total)} 17 l5 8 l-5 8 l-5 -8z" fill="#c46a00"/>`;
+    if(T.vars.length){const vv=T.vars.map(x=>x.total);svg+=`<rect x="${sx(Math.min(...vv))}" y="40" width="${Math.max(2,sx(Math.max(...vv))-sx(Math.min(...vv)))}" height="14" fill="#7a3fb0" opacity=".18"/>`;for(const v of vv)svg+=`<circle cx="${sx(v)}" cy="47" r="4" fill="#7a3fb0"/>`;}
+    svg+=`</svg><p class="expl">In blue, the range of the random-delay runs; in orange, the zero-latency run${T.vars.length?'; in purple, the runs of the variant':''}.</p>`;
+    h+=svg;}
+  h+=`</div>`;
+  if(T.cmp)h+=`<div class="card"><h2 style="margin-top:0">Does the setting improve the robot?</h2><table><tr><th></th><th class="num">From</th><th class="num">To</th><th class="num">Mean</th></tr><tr><td>Robot as is (${T.alea.length} runs)</td><td class="num">${C.eur(T.cmp.A.lo)}</td><td class="num">${C.eur(T.cmp.A.hi)}</td><td class="num">${C.eur(T.cmp.A.m)}</td></tr><tr><td>With the setting (${T.vars.length} runs)</td><td class="num">${C.eur(T.cmp.B.lo)}</td><td class="num">${C.eur(T.cmp.B.hi)}</td><td class="num">${C.eur(T.cmp.B.m)}</td></tr></table><p style="margin-top:10px"><b>${esc(T.cmp.verdict)}</b></p><p class="expl">Method from chapter 5 of the book: five runs on each side. With fewer, the answer is only indicative.</p></div>`;
+  else if(T.vars.length===1)h+=`<div class="note">Only one variant loaded: at least two are needed to compare ranges.</div>`;
+  o.innerHTML=h;}
+
+// ---- page 5 ----
+function t3result(){if(!REP||REP.error)return null;return C.t3(REP,parseFloat($('#t3p').value)||0,parseFloat($('#t3e').value));}
+function renderT3(T){
+  const o=$('#out3');
+  if(!REP||REP.error){o.innerHTML='<div class="note">First drop the T0 report at the top of the page.</div>';return;}
+  let h=`<div class="card verdict"><div class="carte ${T.col==='gris'?'orange':T.col}">${T.col==='gris'?'—':COL[T.col].toUpperCase()}</div><div><div style="font-size:20px;font-weight:700">Higher costs: ${COL[T.col]}</div><div style="margin-top:6px">${esc(T.mesure)}</div><div class="expl">${esc(T.why)}</div></div></div>`;
+  if(T.col!=='gris'&&T.byPip&&T.t0>0){
+    const row=pp=>{const x=C.t3(REP,pp);return `<tr><td>+${String(pp).replace('.',C.DS)} pip${pp>1?'s':''}</td><td class="num">${C.eur(x.cost)}</td><td class="num" ${x.t3<0?'style="color:var(--rouge)"':''}>${C.eur(x.t3)}</td><td><span class="pill ${x.col}">${COL[x.col]}</span></td></tr>`;};
+    h+=`<div class="card"><h2 style="margin-top:0">The robot facing rising costs</h2><table><tr><th>Extra cost per trade</th><th class="num">Total cost</th><th class="num">Result</th><th>Colour</th></tr>${[0.5,1,2,3].map(row).join('')}</table><p class="expl">${T.n} trades. One more pip per trade costs on average €${(T.cost/Math.max(1e-9,parseFloat($('#t3p').value)||1)/T.n).toFixed(2).replace('.',C.DS)} per trade on this report. Breaking point: ${T.be.toFixed(2).replace('.',C.DS)} pip per trade.</p></div>`;}
+  o.innerHTML=h;}
+
+// ---- page 6 ----
+function robResult(){
+  if(!REP||REP.error)return null;
+  const t5=C.t5(['T5a','T5b'].map(r=>pick(r)).filter(Boolean).map(f=>({label:f.role,rep:f.rep})));
+  const f6=pick('T6'),t6=f6?C.t6(REP,f6.rep):null;
+  const t7=C.t7(REP,FILES.filter(f=>f.role==='T7'&&!f.rep.error).map(f=>({label:f.name,rep:f.rep})));
+  return {t5,t6,t7};}
+function renderRob(X){
+  const o=$('#out6');
+  if(!REP||REP.error){o.innerHTML='<div class="note">First drop the T0 report at the top of the page.</div>';return;}
+  const card=(T,title)=>T?`<div class="card verdict"><div class="carte ${T.col}">${COL[T.col].toUpperCase()}</div><div><div style="font-size:20px;font-weight:700">${title}: ${COL[T.col]}</div><div style="margin-top:6px">${esc(T.mesure)}</div><div class="expl">${esc(T.why)}</div></div></div>`:`<div class="card mute">${title}: no report loaded.</div>`;
+  let h=card(X.t5,'Other markets (T5)')+card(X.t6,'Reduced capital (T6)')+card(X.t7,'Sensitivity (T7)');
+  if(X.t7){h+=`<div class="card"><table><tr><th>Run</th><th>Shifted setting</th><th class="num">Trades</th><th class="num">Result</th></tr><tr><td><b>T0</b></td><td class="expl">original settings</td><td class="num">${REP.positions.length}</td><td class="num">${C.eur(X.t7.t0)}</td></tr>`;
+    for(const r of X.t7.rows)h+=`<tr><td class="expl">${esc(r.label)}</td><td>${esc(r.diff.join('; ')||'no difference found')}</td><td class="num">${r.n}</td><td class="num" ${r.total<0?'style="color:var(--rouge)"':''}>${C.eur(r.total)}</td></tr>`;
+    h+=`</table></div>`;}
+  o.innerHTML=h;}
+const drop=$('#drop'),fin=$('#fin');
+drop.onclick=()=>fin.click();fin.onchange=()=>{addFiles([...fin.files]);fin.value='';};
+drop.ondragover=e=>{e.preventDefault();drop.classList.add('on');};drop.ondragleave=()=>drop.classList.remove('on');
+drop.ondrop=e=>{e.preventDefault();drop.classList.remove('on');addFiles([...e.dataTransfer.files]);};
+$('#go').onclick=()=>{saveSet();run();};$('#cap').onchange=()=>{saveSet();run();};$('#sale').onchange=()=>{saveSet();renderProg();run();};
+$('#pgain').onchange=()=>{saveSet();run();};$('#pdd').onchange=()=>{saveSet();run();};
+$('#clear').onclick=async()=>{FILES=[];await DB.clear();$('#cap').value='';$('#sale').value='';$('#pgain').value='';$('#pdd').value='';saveSet();sync();};
+document.querySelectorAll('.tab').forEach(b=>b.onclick=()=>{document.querySelectorAll('.tab').forEach(x=>x.classList.toggle('on',x===b));$('#p1').hidden=b.dataset.p!=='p1';$('#p0').hidden=b.dataset.p!=='p0';$('#p2').hidden=b.dataset.p!=='p2';$('#p3').hidden=b.dataset.p!=='p3';$('#p4').hidden=b.dataset.p!=='p4';$('#p5').hidden=b.dataset.p!=='p5';$('#p6').hidden=b.dataset.p!=='p6';if(!REP){renderT4(null);renderT1(null);renderT2(null);renderT3(null);renderRob(null);}});
+$('#t3go').onclick=run;$('#t3p').onchange=run;$('#t3e').onchange=run;
+$('#kgo').onclick=coins;coins();restore();
+</script>
+</body>
+</html>
