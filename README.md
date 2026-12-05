@@ -16,9 +16,17 @@ Un livre gratuit pour apprendre à vérifier un robot de trading avant de lui co
 
 Le logiciel gratuit qui accompagne le livre. Une seule page web, qui fonctionne aussi sans connexion : on y dépose les rapports du testeur de MetaTrader 5 (ou MetaTrader 4, ou une liste de trades), et il rend une fiche de contrôle avec une carte verte, orange ou rouge.
 
-- **[Ouvrir le Crible](https://legraalnexistepas.github.io/crible/Le_Crible_V0.9.6.html)**
+- **[Ouvrir le Crible](https://legraalnexistepas.github.io/crible/Le_Crible_V0.9.7.html)**
 - Rien ne quitte votre ordinateur : les rapports restent dans votre navigateur.
 - Toutes les règles de calcul sont lisibles dans le code de la page.
+
+## In English
+
+*Le Crible* ("the sieve") is a free tool that puts a trading robot through a technical inspection. It is a single web page that also works offline: drop in the MetaTrader 5 tester reports (or MetaTrader 4, or a list of trades) and it returns a report card with a green, orange or red card and the reasons for it. Nothing leaves your computer.
+
+- **[Open the Crible in English](https://legraalnexistepas.github.io/crible/Le_Crible_V0.9.7_EN.html)**
+- The companion book, *Le Graal n'existe pas*, is free but available in French only.
+- Not investment advice. Contact: **legraalnexistepas@protonmail.com**
 
 ## Avertissement
 
